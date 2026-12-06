@@ -1087,7 +1087,7 @@
     let foul = null;
     /* contact on a drive that is not on the shot: a team foul; in the bonus (five in the quarter) it is two shots */
     if (nd.d < (s.kind === 'jumper' ? 3.4 : 5)) {
-      const fp = (s.kind === 'jumper' ? 0.07 : s.kind === 'dunk' ? 0.3 : 0.34) * foulK();
+      const fp = (s.kind === 'jumper' ? 0.09 : s.kind === 'dunk' ? 0.3 : 0.34) * foulK();
       if (rand() < fp) foul = nd.who;
     }
     const made = rand() < prob;
@@ -1991,7 +1991,7 @@
       let v;
       if (r.isUser && !G.auto) v = 1.2;
       else { const three = isThree(r.x, r.z, p.team); if (three ? r.r.three < 62 : dr >= 9 && r.r.mid < 60) continue;
-        v = baseProb(r, r.x, r.z, dr < 6 ? 'layup' : 'jumper') * (three ? 3 : 2); }
+        v = baseProb(r, r.x, r.z, dr < 6 ? 'layup' : 'jumper') * (three ? 3 * 0.92 : 2); }   // (a swing to a shooter needs a good one: every open man on the arc was a pass and a three)
       v += Math.min(od, 10) * 0.02;
       if (v > bs) { bs = v; best = r; }
     }
@@ -2111,7 +2111,7 @@
     /* your pass found him open: he lets it fly on the catch instead of holding it until his man recovers */
     const userAssist = p.caughtFrom && p.caughtFrom.isUser && !G.auto;
     if (p.caughtFrom && G.t - p.caughtT < 0.9 && p.hold > 0.16 && nd > (userAssist ? 4.2 : 7)
-      && d < 27 && ev > need * (userAssist ? 0.9 : 1.08) && !(three && p.r.three < 62)) { p.caughtFrom = null; startShot(p); return; }
+      && d < 27 && ev > need * (userAssist ? 0.9 : 1.08) + (three && !userAssist ? 0.06 : 0) && !(three && p.r.three < 62)) { p.caughtFrom = null; startShot(p); return; }
     /* the open man gets it now, not after a few seconds of dribbling (a driver with the lane in front of him keeps
        going instead); what he does with it is his own read, as with any pass */
     if (p.hold > 0.3 && d > 6 && !(p.drive > 0 && lane(p) > 2.5) && !(G.openCd && G.openCd[p.team] > G.t)) {
@@ -2122,16 +2122,19 @@
     if (p.drive > 0 && d < 15 && d > 5 && p.hold > 0.35 && lane(p) < 1.8 && rand() < (P && P.kind === 'drive' ? 0.85 : 0.4)) {
       const r = bestPass(p); if (r && nearestDef(r).d > 6 && (distHoop(r.x, r.z, p.team) < 8 || r.r.three >= 68 || r.isUser)) { p.drive = 0; tally('kick'); passTo(p, r); return; }
     }
-    if (p.hold > 0.38 && ev > need && nd > 4.2 && rand() < 0.68) { startShot(p); return; }
+    if (p.hold > 0.38 && ev > need + (three ? 0.08 : 0) && nd > 4.2 && rand() < 0.68) { startShot(p); return; }   // a pull-up three off the dribble needs a little more than its points say (it was about 60 threes a game against the league's 35)
     /* with you on him he may show the ball first: jump at the fake and he goes by you or shoots over you coming down */
     { const u = G.user; if (u && !G.auto && u.team !== p.team && d > 9 && p.hold > 0.7 && !(p.fakeCd > G.t) && u.y === 0 && hyp(u.x - p.x, u.z - p.z) < 5 && rand() < 0.004) { p.fakeT = G.t; p.fakeCd = G.t + 6; p.hold = 0.45; return; } }
-    if (p.hold > 0.7 && ev > need * 1.08 && nd > 3.2 && rand() < 0.4) { startShot(p); return; }
+    if (p.hold > 0.7 && ev > need * 1.08 + (three ? 0.05 : 0) && nd > 3.2 && rand() < 0.4) { startShot(p); return; }
     /* bigs on the block back their man down, then turn for the hook */
     if (p.slot >= 3 && !three && d > 5 && d < 16 && p.post === undefined && p.hold > 0.6 && p.r.close >= 60 && rand() < 0.065) { p.post = 1.6 + rand(); return; }
     if (p.post !== undefined && (p.post <= 0 || d < 7.5)) { delete p.post; startShot(p, false, 'hook'); return; }
     if (p.hold > 0.38 && d < 10 && q > 0.48 && rand() < 0.75) { startShot(p); return; }
-    if (p.hold > 0.4 && p.drive <= 0 && d < 30 && lane(p) > 3.5 && rand() < 0.28 + (p.r.close + p.r.dunk + p.r.handle) / 99 / 5) { p.drive = 1.6; return; }
-    const pr = p.hold > 3.2 ? 0.6 : p.hold > 1 ? 0.32 : 0.07;
+    if (p.hold > 0.4 && p.drive <= 0 && d < 30 && lane(p) > 2.8 && rand() < 0.28 + (p.r.close + p.r.dunk + p.r.handle) / 99 / 5) { p.drive = 1.6; return; }
+    /* the clock is running down: he goes at the rim (a drive draws help, a foul, or a kick-out) instead of one more
+       swing; it used to be passed round the arc until the clock forced a three from wherever the ball was */
+    if (G.shotClock < 12 && p.drive <= 0 && d > 8 && d < 30 && p.hold > 0.3 && rand() < 0.45) { p.drive = 1.6; return; }
+    const pr = (p.hold > 3.2 ? 0.6 : p.hold > 1 ? 0.32 : 0.07) * (G.shotClock < 7 ? 0.35 : 1);
     if (rand() < pr) {
       const r = bestPass(p);
       if (r && (!r.isUser || nearestDef(r).d > 5)) { passTo(p, r); return; }
@@ -2425,7 +2428,7 @@
         G.tf[p.team] = Math.max(G.tf[p.team], 5);   // late in a quarter every team is in the penalty
         toast('Foul to stop the clock', ''); contactFoul(p, man); return;
       }
-      if (!p.isUser && (man.drive > 0 || attacking(man) && !man.shoot) && hyp(man.x - p.x, man.z - p.z) < 2.6 && G.phase === 'live' && rand() < dt * (man.drive > 0 ? 1.05 : 0.45) * (1.3 - p.r.perD / 140) * (DD.foul || 1) * foulK()) { contactFoul(p, man); return; }
+      if (!p.isUser && (man.drive > 0 || attacking(man) && !man.shoot) && hyp(man.x - p.x, man.z - p.z) < 2.6 && G.phase === 'live' && rand() < dt * (man.drive > 0 ? 1.3 : 0.45) * (1.3 - p.r.perD / 140) * (DD.foul || 1) * foulK()) { contactFoul(p, man); return; }
       /* a driver who runs into a defender set in his path: the charge */
       if (!p.isUser && man.drive > 0 && p.stun <= 0 && hyp(p.vx, p.vz) < 3 && hyp(man.x - p.x, man.z - p.z) < 2.4 && G.phase === 'live' && rand() < dt * 0.35) {
         man.st.tov++; man.st.pf++; if (man.isUser) grade(-2, 'Charge'); checkFoulOut(man);
@@ -3649,7 +3652,7 @@
     for (const me of N.remotes) {
       const v = me.netIn;
       if (me.remote && v && v.e) for (const e of v.e) { if (e[0] <= (me.netEv || 0)) continue; me.netEv = e[0]; netEvent(me, e); }
-      if (me.remote && me.netLast && performance.now() - me.netLast > 12000) { me.remote = false; toast(`${me.netName} lost the connection: the computer has him`, 'call'); }
+      if (me.remote && me.netLast && performance.now() - me.netLast > 12000) { me.remote = false; me.netLost = true; toast(`${me.netName} lost the connection: the computer has him`, 'call'); }
     }
     netSendT += dt;
     if (netSendT >= 1 / 15) { netSendT = 0; const f = netSnap(); N.lastLen = f.length; N.link.send(f); }
@@ -3662,7 +3665,7 @@
         if (G.phase === 'ft' && G.ftq && G.ftq.shooter === p && G.ftMeter > 0) G.ftMeter = Math.max(0.0001, held / 0.9);
         else if (p.shoot && p.shoot.user && p.shoot.kind !== 'dunk') p.shoot.t = clamp(held, 0, p.shoot.T * 1.12);   // his timing, by his own clock: the network's delay is not his
         pressA(false); }
-      else if (k === 'L') { p.remote = false; if (!G.net.remotes.some(q => q.remote)) G.net.left = true; const a0 = G.asNet, u0 = G.user; G.asNet = false; G.user = G.net.me; toast(`${p.netName} left the game: the computer has him`, 'call'); G.asNet = a0; G.user = u0; }
+      else if (k === 'L') { p.remote = false; p.netLeft = true; if (!G.net.remotes.some(q => q.remote)) G.net.left = true; const a0 = G.asNet, u0 = G.user; G.asNet = false; G.user = G.net.me; toast(`${p.netName} left the game: the computer has him`, 'call'); G.asNet = a0; G.user = u0; }
       else if (k === 'B') pressB();
       else if (k === 'C') pressC(e[2] || undefined, +e[3] || undefined);
       else if (k === 'D') pressD();
@@ -4149,7 +4152,7 @@
           G.net.remotes = []; G.net.me = G.user;
           for (const g of gs) { const r = pl.find(p => p.d.id === g.id); if (!r) continue; r.remote = true; r.netName = g.name || 'The other player'; r.netEv = 0; G.net.remotes.push(r); by[g.uid] = r; }
           G.net.remote = G.net.remotes[0] || null;
-          o.net.link.onInput((k, v) => { const r = by[k] || (gs.length === 1 ? G.net.remotes[0] : null); if (r) { r.netIn = v; r.netLast = performance.now(); } G.net.lastIn = performance.now(); }); netTap(true); }
+          o.net.link.onInput((k, v) => { const r = by[k] || (gs.length === 1 ? G.net.remotes[0] : null); if (r) { r.netIn = v; r.netLast = performance.now(); if (!r.remote && r.netLost && !r.netLeft && G.net && !G.net.over) { r.remote = true; r.netLost = false; if (v && v.e) for (const e of v.e) r.netEv = Math.max(r.netEv || 0, e[0]); G.net.left = false; toast(`${r.netName} is back`, 'call'); } } G.net.lastIn = performance.now(); }); netTap(true); }
         else o.net.link.onFrame(v => { if (G && G.net && G.net.link === o.net.link) netFrameIn(v); }); }
       { const rp = $('#rp'); if (rp) rp.hidden = true; $('#game').classList.remove('replaying'); }   // nothing of the last game's replay is left on screen
       $('#game').classList.toggle('watching', !G.user && !o.drill); $('#game').classList.remove('park', 'horse'); { const pc = $('#parkcard'); if (pc) pc.hidden = true; const tu = $('#tut'); if (tu) tu.hidden = true; } if (R.setStations) R.setStations([]);   // spectating: the broadcast without the controls

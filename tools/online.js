@@ -52,6 +52,12 @@ const { chromium } = require('playwright');
   }
   const sa = await A.evaluate(() => PB.G.score.join('-')), sb = await B.evaluate(() => PB.G.score.join('-'));
   ok(sa === sb, `the score differs: host ${sa}, guest ${sb}`);
+  /* the guest's phone goes quiet for a while (the host gives his man to the computer), then comes back: he has his man again */
+  await B.evaluate(() => { const L = PB.G.net.link; L._send = L.send; L.send = () => {}; });   // his phone stops sending
+  await A.evaluate(() => { PB.G.net.remote.netLast = performance.now() - 13000; });
+  await A.waitForFunction(() => PB.G.net.remote.netLost, null, { timeout: 8000 }).catch(() => fails.push('the host did not mark the quiet guest lost'));
+  await B.evaluate(() => { const L = PB.G.net.link; L.send = L._send; });   // and starts again
+  await A.waitForFunction(() => PB.G.net.remote.remote === true && !PB.G.net.remote.netLost, null, { timeout: 8000 }).catch(() => fails.push('the guest did not get his man back'));
   /* the guest leaves: his phone shows a result, the host's computer takes him */
   await B.click('#pz'); await B.waitForTimeout(300); await B.click('#pq'); await B.click('#pq');
   await B.waitForFunction(() => !PB.Game.active, null, { timeout: 10000 }).catch(() => fails.push('the guest could not leave'));
