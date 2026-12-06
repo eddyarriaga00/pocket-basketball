@@ -305,7 +305,7 @@
   /* What's new, as snapshots: each update a short card (a name, a date, a few one-line changes tagged new, look, feel
      or fix) from updates.json, newest first. The sheet on the title shows the newest one once; the News page shows
      them all, with the long changelog folded away under them. */
-  const NEW_V = '2026-12-06c';
+  const NEW_V = '2026-12-06d';
   const TAGN = { new: 'New', look: 'Look', feel: 'Feel', fix: 'Fix' };
   let snapsP = null;
   const snaps = () => snapsP || (snapsP = fetch('updates.json').then(r => r.ok ? r.json() : Promise.reject()).then(a => Array.isArray(a) ? a : []).catch(() => { snapsP = null; return []; }));
@@ -1971,7 +1971,9 @@
     /* a scene that is waiting to be seen (the coach's office, your first start, a new contract) plays before the hub */
     if (C.team && C.phase === 'regular') { const F = C.flags || (C.flags = {});
       if (!(C.cs && C.cs.length) && !F.csStart) { const nx0 = nextGame(), st0 = nx0 && nx0.g ? story(nx0.g) : null; if (st0 && st0.k === 'first_start') { F.csStart = true; (C.cs = C.cs || []).push('firststart'); } } }
+    if (C.team && C.phase !== 'retired') storyTick();
     if (C.cs && C.cs.length && C.team) { const k = C.cs.shift(); save(); playScene(k, hub); return; }
+    if (C.phase === 'retired' && C.team) { const S = STORY(); if (!S.done.last) { S.st.last = S.st.last || C.year; S.done.last = 'won'; S.ch = CHAPTERS.length; save(); playScene('ch:last:out', hub); return; } }   // the last chapter ends the way you said
     if (C.phase === 'retired') { hallOfFame(); return; }
     if (C.phase === 'awards') { awardsNight(); return; }
     if (C.phase === 'offseason') { seasonEnd(C.lastGot); return; }
@@ -2060,7 +2062,7 @@
       const hero = fb ? `<div class="card potg hero" style="--tc:${t.c1}"><img alt="" src="${fb}"><div class="pi"><p class="kick">${esc(t.name)} · ${me.pos} · ${esc(me.arch || '')}</p>
         <b class="nm">${esc(me.first || '')}<br>${esc(me.last || '')}</b><div class="ovr"><b>${me.ovr}</b><span>OVR</span></div>
         <span class="fg">${role()} · ${s.gp ? `${s.min ? (s.min / s.gp).toFixed(1) + ' min · ' : ''}${avg('pts')} pts · ${avg('reb')} reb · ${avg('ast')} ast` : 'no games yet'}</span></div></div>` : '';
-      body = hero + card + voteCard + roadCard() + (C.phase === 'playoffs' ? bracketCard() : '') + `
+      body = hero + card + voteCard + chapterCard() + (C.phase === 'playoffs' ? bracketCard() : '') + `
         <div class="tiles">
           <div><b>${avg('pts')}</b><span>PTS</span></div><div><b>${avg('reb')}</b><span>REB</span></div><div><b>${avg('ast')}</b><span>AST</span></div>
           <div><b>${s.fga ? Math.round(s.fgm / s.fga * 100) : 0}%</b><span>FG</span></div><div><b>${s.tpa ? Math.round(s.tpm / s.tpa * 100) : 0}%</b><span>3PT</span></div><div><b>${s.gp ? gradeAvg(s.grades / s.gp) : '–'}</b><span>GRADE</span></div></div>
@@ -2169,6 +2171,7 @@
     if (PB.account && PB.account.wire) PB.account.wire(hub);
     if ($('#bkup')) $('#bkup').onclick = () => { backupNow(); const y = scr().scrollTop; hub(); scr().scrollTop = y; };
     if ($('#bklater')) $('#bklater').onclick = () => { const B = load('pbb.backup') || {}; B.snooze = ((C.totals && C.totals.gp) || 0) + 10; store('pbb.backup', B); const y = scr().scrollTop; hub(); scr().scrollTop = y; };
+    if ($('#storyall')) $('#storyall').onclick = () => storyScreen();
     if ($('#clap')) $('#clap').onclick = () => { talked(); C.fans = Math.round(C.fans * 1.04); C.trust = Math.max(0, C.trust - 1); C.clapped = true; C.feed.unshift({ who: '@' + (C.me.first + C.me.last).toLowerCase(), text: `See you tomorrow. Bring your best.` }); C.news.unshift(`${C.me.last} fires back at his rival`); save(); hub(); };
     if ($('#quiet')) $('#quiet').onclick = () => { talked(); C.trust = Math.min(100, C.trust + 1); C.clapped = false; save(); hub(); };
     if ($('#trade')) $('#trade').onclick = requestTrade;
@@ -2667,19 +2670,23 @@
       sc.innerHTML = `<div class="cut" style="--c1:${t ? t.c1 : '#3a3a42'}"><div class="cbar"><span>${esc(b.k || '')}</span><button id="cskip">Skip ›</button></div>
         ${b.big ? `<h1 class="cbig">${esc(b.big)}</h1>` : ''}
         <div class="cstage">${b.bg ? `<span class="cbg">${esc(b.bg)}</span>` : ''}${img ? `<img class="cfig${b.who && !b.model ? ' sp' : ''}" alt="" src="${img}">` : ''}<i class="cspot"></i></div>
-        <div class="cbox">${b.who ? `<b class="cwho">${esc(b.who)}</b>` : ''}<p id="ctxt"></p><em class="cnext" id="cnext">${i + 1 < beats.length ? 'Tap to continue' : 'Tap to go on'} ›</em></div></div>`;
+        <div class="cbox">${b.who ? `<b class="cwho">${esc(b.who)}</b>` : ''}<p id="ctxt"></p>${b.ch ? `<div class="cch" id="cch">${b.ch.map((c, j) => `<button data-c="${j}">${esc(c.l)}</button>`).join('')}</div>` : `<em class="cnext" id="cnext">${i + 1 < beats.length ? 'Tap to continue' : 'Tap to go on'} ›</em>`}</div></div>`;
       sc.hidden = false; sc.scrollTop = 0;
       const el = $('#ctxt'), full = b.t || ''; let n = 0;
       snd(b.snd || 'tick');
       const typed = () => n >= full.length;
       timer = setInterval(() => { n = Math.min(full.length, n + 2); el.textContent = full.slice(0, n); if (typed()) clearInterval(timer); }, 22);
       $('#cskip').onclick = e => { e.stopPropagation(); end(); };
-      sc.firstElementChild.onclick = () => { if (!typed()) { n = full.length; el.textContent = full; clearInterval(timer); return; } i++; draw(); };
+      const showCh = () => { const c = $('#cch'); if (c) c.classList.add('on'); };
+      if (b.ch) { const tm = setInterval(() => { if (typed()) { clearInterval(tm); showCh(); } }, 60);
+        /* a question: an answer is picked, what it changes is done, and what follows it plays next */
+        document.querySelectorAll('#cch button').forEach(bt => { bt.onclick = e => { e.stopPropagation(); const c = b.ch[+bt.dataset.c]; if (c.fx) c.fx(); beats.splice(i + 1, 0, ...(c.then || []).filter(Boolean)); i++; draw(); }; }); }
+      sc.firstElementChild.onclick = () => { if (!typed()) { n = full.length; el.textContent = full; clearInterval(timer); if (b.ch) showCh(); return; } if (b.ch) return; i++; draw(); };
     };
     draw();
   }
   /* the scenes of a career, each written for the road you chose */
-  function playScene(k, done) {
+  function playScene(k, done, replay) {
     const me = C.me, P = C.path || 'draft', t = C.team ? PB.team(C.team) : null, ag = C.agent || (C.agent = PB.randName()), home = me.from ? me.from : 'home';
     const coach = t ? coachOf(C.team) : '', vet = t ? myRoster().filter(p => p.pos === me.pos && p.id !== me.id).sort((a, b) => b.ovr - a.ovr)[0] : null, rv = C.rival ? rivalP() : null, rt = C.rival ? PB.team(C.rival.team) : null;
     const N = (k2, t2, o) => Object.assign({ k: k2, t: t2 }, o || {}), ME = { model: me }, tale = C.draftTale;
@@ -2760,7 +2767,7 @@
       B = [N(`${t.city} · the front office`, 'You are called upstairs after practice. Nobody is called upstairs for good news on a two-way.', { big: 'Upstairs' }),
         N('The general manager', '"We are tearing up the two-way." A folder comes across the desk. "Three years. A real contract. You are not at the end of anybody\'s bench anymore."', { who: `${t.city} front office` }),
         N('Your agent', `${ag} calls before you reach the parking lot. "Sixty picks. Sixty. And you just got paid anyway."`, { who: ag }),
-        N('Your road', 'Chapter one is over. You made the league. Now find out how good you can be.', { big: 'Earned it' })];
+        N('Your road', 'You made the league. Now find out how good you can be.', { big: 'Earned it' })];
     }
     if (k === 'first20' && t) {
       B = [N('After the game', 'The locker room is loud. Somebody has written a 20 on the whiteboard and circled it twice.', ME),
@@ -2776,23 +2783,254 @@
         N('Head coach', P === 'undrafted' ? '"Go find the sixty men they took instead of you," he shouts over the noise, "and ask them what this feels like."' : P === 'top' ? '"This is what they saw in you. All of it."' : C.pick > 30 ? '"Day two of the draft. And now this. Nobody can take it back."' : '"You earned every minute of this."', { who: `Coach ${coach}` }),
         N('Your road', P === 'undrafted' ? 'From a phone that did not ring to the top of the league.' : 'A champion. There is more of the road ahead.', { big: `${t.city} is yours` })];
     }
+    if (k.startsWith('mo:') && t) { const [, mk, mp] = k.split(':'); B = momentBeats(mk, { me, t, vet, rv, rt, N, ME, home, coach }, +mp || 0).filter(Boolean); }
+    if (k.startsWith('ch:') && t) { const [, cid, part] = k.split(':'); B = chapterBeats(cid, part, { me, P, t, ag, coach, vet, rv, rt, N, ME, home }, replay); }
     if (!B.length) { done(); return; }
     cut(B, done, { pre: k === 'prologue' || k === 'draftnight' });
   }
-  /* the road: the chapters of the career you chose, ticked off as you live them, and the one in front of you */
-  function roadCard() {
-    if (!C.team) return '';
-    const P = C.path || 'draft', M = memOf(), T = C.trophies || [], has = re => T.some(x => re.test(x));
-    const ch = [[P === 'undrafted' ? 'Make a roster, undrafted' : C.pick === 1 ? 'Go first overall' : C.pick > 30 ? 'Hear your name on day two' : 'Get drafted in the first round', true]];
-    if (P === 'undrafted') ch.push(['Turn the two-way into a real contract', !!(C.contract && C.contract.kind !== 'Two-way deal')]);
-    if (P === 'undrafted' || C.pick > 30) ch.push(['Crack the rotation: sixth man or better', (M.sixth || 0) + (M.starts || 0) > 0 || role() !== 'Bench']);
-    ch.push(['Start a game', (M.starts || 0) > 0 || (M.old && role() === 'Starter')], ['Score twenty in a game', ((C.highs || {}).pts || 0) >= 20], ['Make an All-Star team', has(/^All-Star, /)], ['Win a championship', has(/^Champion, /)], ['Win the MVP', has(/^MVP, /)],
-      [P === 'undrafted' ? 'The Hall of Fame: the greatest undrafted story ever told' : P === 'top' ? 'The Hall of Fame: everything they said you would be' : 'The Hall of Fame', !!(C.retired && C.retired.hof)]);
-    const next = ch.find(c => !c[1]), n = ch.filter(c => c[1]).length;
-    return `<div class="card road"><h3>${P === 'top' ? 'Live up to it' : P === 'undrafted' ? 'Nobody called' : C.pick > 30 ? 'Day-two pick' : 'Prove them right'} <small>${n} of ${ch.length}</small></h3>
-      ${ch.map(c => `<p class="${c[1] ? 'd' : c === next ? 'n' : ''}"><i>${c[1] ? '✓' : c === next ? '›' : '·'}</i>${esc(c[0])}</p>`).join('')}</div>`;
+  /* ---------- the story, in chapters ----------
+     A career is told in ten chapters. Each opens with a scene, has two or three things to do (checked against the
+     career itself: your games, your highs, your rival, your contract, your trophies), and closes with a scene and a
+     reward. Some scenes ask you something; what you answer changes a little (the coach's trust, your following, a
+     rating) and later chapters remember it. The big dreams (an All-Star team, a ring, the MVP) wait for you, but not
+     forever: when the years run out on one, the chapter closes on what might have been and the story goes on.
+     C.story: ch (the chapter you are on), st (started), done (finished: 'won' or 'missed'), pick (your answers),
+     y0 / gp0 (the season and games played when a chapter began), and the people in it (mom, friend, writer). */
+  const STORY = () => { const S = C.story || (C.story = { ch: 0, st: {}, done: {}, pick: {}, y0: {}, gp0: {} });
+    if (!S.friend) S.friend = PB.person().first; if (!S.writer) S.writer = PB.randName(); return S; };
+  const hi = k => ((C.highs || {})[k] || 0), gpAll = () => ((C.totals || {}).gp || 0), trophy = re => (C.trophies || []).some(x => re.test(x));
+  const ppg = () => { const s = C.season || {}; return s.gp ? s.pts / s.gp : 0; };
+  const since = id => { const S = STORY(); return { y: C.year - (S.y0[id] || C.year), gp: gpAll() - (S.gp0[id] || 0) }; };
+  const CHAPTERS = [
+    { id: 'call', title: 'The Call', sub: 'Your first weeks in the league', sp: 3,
+      when: () => true,
+      goals: [['Play your first game', () => memOf().played >= 1 || gpAll() >= 1], ['Score 10 in a game', () => hi('pts') >= 10], ['Play five games', () => gpAll() >= 5]] },
+    { id: 'wall', title: 'The Rookie Wall', sub: 'The season is longer than any you have played', sp: 4,
+      when: () => C.year > 1 || (C.games && C.gi >= Math.ceil(C.games.length * 0.3)),
+      goals: [['Score 15 in a game', () => hi('pts') >= 15], ['Play ten more games', () => since('wall').gp >= 10]] },
+    { id: 'rival', title: 'The Rival', sub: 'Same draft, same position, same division', sp: 4,
+      when: () => !!C.rival,
+      goals: [['Beat your rival head to head', () => C.rival && C.rival.h2h[0] >= 1], ['Lead the series', () => C.rival && C.rival.h2h[0] > C.rival.h2h[1]]],
+      until: () => since('rival').y >= 3 },
+    { id: 'prove', title: 'Prove It', sub: 'Year two: the league has a scouting report on you now', sp: 5,
+      when: () => C.year >= 2,
+      goals: [['Start a game', () => (memOf().starts || 0) > 0 || role() === 'Starter'], ['Score 25 in a game', () => hi('pts') >= 25]],
+      until: () => since('prove').y >= 3 },
+    { id: 'contract', title: 'Contract Year', sub: 'Every game is a negotiation', sp: 5,
+      when: () => C.year >= 2 && C.contract && C.contract.years <= 1,
+      goals: [['Average 12 points this season (5+ games)', () => (C.season || {}).gp >= 5 && ppg() >= 12], ['Sign your next deal', () => C.contract && STORY().cKey && cKey() !== STORY().cKey]],
+      until: () => since('contract').y >= 2 },
+    { id: 'lights', title: 'Bright Lights', sub: 'Good is not the goal anymore', sp: 6,
+      when: () => C.year >= 3,
+      goals: [['Reach 80 overall', () => C.me.ovr >= 80], ['Make an All-Star team', () => trophy(/^All-Star, /)]],
+      until: () => since('lights').y >= 4 || C.me.age >= 32 },
+    { id: 'ring', title: 'The Ring', sub: 'Nobody remembers the numbers. They remember the rings.', sp: 8,
+      when: () => C.year >= 3,
+      goals: [['Play in the playoffs', () => !!STORY().po], ['Win a championship', () => trophy(/^Champion, /)]],
+      until: () => C.me.age >= 32 },
+    { id: 'face', title: 'Face of the League', sub: 'The best player in the world. Say it out loud.', sp: 8,
+      when: () => C.year >= 4,
+      goals: [['Reach 88 overall', () => C.me.ovr >= 88], ['Win the MVP', () => trophy(/^MVP, /)]],
+      until: () => C.me.age >= 32 },
+    { id: 'torch', title: 'Pass the Torch', sub: 'There is a kid in your locker room who looks a lot like you did', sp: 5,
+      when: () => C.me.age >= 31,
+      goals: [['Play two more seasons', () => since('torch').y >= 2], ['Score 20 in a game as a veteran', () => !!STORY().vet20]] },
+    { id: 'last', title: 'The Last Dance', sub: 'Every game might be the last one in this building', sp: 0,
+      when: () => C.me.age >= 33 || C.phase === 'retired',
+      goals: [['Hang them up on your terms', () => C.phase === 'retired' || !!C.retired]] },
+  ];
+  const cKey = () => C.contract ? `${C.contract.kind}|${C.contract.salary}|${C.year}` : '';
+  /* after a game and at every visit to the hub: start the chapter in front of you, close it when it is done (or when its
+     years have run out), and queue the scenes */
+  function storyTick() {
+    if (!C || !C.team || C.phase === 'combine') return;
+    const S = STORY();
+    if (C.phase === 'playoffs' && mySeries()) S.po = true;
+    /* a career that was under way before the story came: the chapters it has already lived are in the book (no scenes,
+       no rewards), and it starts at the first one still open */
+    if (!S.caught) { S.caught = true;
+      if (gpAll() > 0) while (S.ch < CHAPTERS.length - 1) { const c = CHAPTERS[S.ch]; if (!c.when()) break;
+        const won = c.goals.every(g => g[1]()); if (!won && !(c.until && (S.y0[c.id] = S.y0[c.id] || 1, c.until()))) break;
+        S.st[c.id] = S.st[c.id] || C.year; S.done[c.id] = won ? 'won' : 'missed'; S.ch++; } }
+    for (let guard = 0; guard < 3 && S.ch < CHAPTERS.length; guard++) {
+      const ch = CHAPTERS[S.ch];
+      if (!S.st[ch.id]) {
+        if (!ch.when()) return;
+        S.st[ch.id] = C.year; S.y0[ch.id] = C.year; S.gp0[ch.id] = gpAll(); if (ch.id === 'contract') S.cKey = cKey();
+        (C.cs = C.cs || []).push(`ch:${ch.id}:in`); return;
+      }
+      const won = ch.goals.every(g => g[1]()), missed = !won && ch.until && ch.until();
+      if (!won && !missed) return;
+      S.done[ch.id] = won ? 'won' : 'missed'; S.ch++;
+      if (won && ch.sp) { C.me.sp = (C.me.sp || 0) + ch.sp; C.fans = Math.round((C.fans || 0) * 1.08); }
+      (C.cs = C.cs || []).push(`ch:${ch.id}:${won ? 'out' : 'miss'}`);
+      C.news = C.news || []; C.news.unshift(won ? `Chapter ${S.ch} complete: ${ch.title}${ch.sp ? ` (+${ch.sp} skill points)` : ''}` : `Chapter ${S.ch} closes: ${ch.title}`);
+    }
   }
-
+  /* the hub's story card: the chapter you are on and what is left in it */
+  function chapterCard() {
+    if (!C.team) return '';
+    const S = STORY(), n = Math.min(S.ch, CHAPTERS.length - 1), ch = CHAPTERS[n], started = !!S.st[ch.id], fin = S.ch >= CHAPTERS.length;
+    const dots = CHAPTERS.map((c, i) => `<i class="${S.done[c.id] === 'won' ? 'dw' : S.done[c.id] ? 'dm' : i === S.ch ? 'dn' : ''}"></i>`).join('');
+    return `<div class="card story"><p class="kick">${fin ? 'The story is told' : `Chapter ${n + 1} of ${CHAPTERS.length}`}</p><h3>${esc(fin ? 'Your career, in ten chapters' : ch.title)}</h3>
+      <p class="fine">${esc(fin ? 'Every chapter is in the book. Watch any of them again.' : started ? ch.sub : 'Up next. It begins when the time comes.')}</p>
+      ${!fin && started ? ch.goals.map(g => { const d = g[1](); return `<p class="sg ${d ? 'd' : ''}"><i>${d ? '✓' : '›'}</i>${esc(g[0])}</p>`; }).join('') : ''}
+      <div class="sdots">${dots}</div><button class="ghost" id="storyall">The story so far ›</button></div>`;
+  }
+  /* every chapter: what happened in each, and its scenes to watch again */
+  function storyScreen() {
+    const S = STORY();
+    show(`<div class="page post"><button class="back" id="bk">‹ Back</button><p class="kick">Your story</p><h2>${esc(PB.full(C.me))}</h2>
+      ${CHAPTERS.map((c, i) => { const d = S.done[c.id], on = !!S.st[c.id];
+        return `<div class="card chap ${d === 'won' ? 'cw' : d ? 'cm' : on ? 'cn' : 'cl'}"><p class="kick">Chapter ${i + 1}${d === 'won' ? ' · complete' : d ? ' · closed' : on ? ' · now' : ''}</p><h3>${esc(on ? c.title : '???')}</h3>
+          <p class="fine">${esc(on ? c.sub : 'Not yet.')}</p>${on ? `<button class="ghost" data-re="${c.id}">Watch ${d ? 'the chapter' : 'the opening'} again</button>` : ''}</div>`; }).join('')}</div>`);
+    $('#bk').onclick = () => hub();
+    document.querySelectorAll('[data-re]').forEach(b => { b.onclick = () => { const id = b.dataset.re, d = S.done[id];
+      playScene(`ch:${id}:in`, () => d ? playScene(`ch:${id}:${d === 'won' ? 'out' : 'miss'}`, storyScreen, true) : storyScreen(), true); }; });
+  }
+  /* the moments between chapters: the people in your story answer what you just did (once a season each, the first
+     thirty-point night once ever) */
+  function storyMoment(g) {
+    if (!C.story || !g || !g.res) return;
+    const S = STORY(), l = g.res.line || {}, F = S.mo || (S.mo = {}), y = C.year; let k = null;
+    if ((l.pts || 0) >= 30 && !F.p30) { F.p30 = 1; k = 'p30'; }
+    else if (C.rival && g.opp === C.rival.team && g.res.win && F.rv !== y) { F.rv = y; k = 'rival'; }
+    else if (((C.streaks || {})[C.team] || 0) <= -3 && F.ls !== y) { F.ls = y; k = 'slump'; }
+    else if (g.res.win && (l.pts || 0) >= 20 && F.mom !== y) { F.mom = y; k = 'mom'; }
+    if (k) (C.cs = C.cs || []).push(`mo:${k}:${l.pts || 0}`);
+  }
+  function momentBeats(k, X, pts) {
+    const { me, t, vet, rv, rt, N, ME, home, coach } = X, S = STORY(), fr = S.friend;
+    if (k === 'p30') return [N(`${fr}, from ${home}`, `"THIRTY?? ${pts}?? The whole gym back home was watching on one phone. Coach Davis made us run for every miss you had, I am not joking."`, { who: fr, fig: null }),
+      N('Thirty', `Your first thirty-point night in the league. ${PB.full(me)}: ${pts}.`, Object.assign({ big: `${pts} points`, bg: String(pts), snd: 'roar' }, ME))];
+    if (k === 'rival' && rv) return [N(`${fr}, from ${home}`, `"Tell ${rv.last} I said hi." Then a picture of a box score with your line circled in red marker.`, { who: fr, fig: null }),
+      N(`${rv.last}`, 'He walks past your bench after the horn and does not look over. That is how you know it got to him.', { fig: { player: rv, team: rt } })];
+    if (k === 'slump') return [vet ? N('The veteran', `${PB.full(vet)} sits down next to you in the empty locker room. "Three in a row. I lost eleven straight my second year. Eleven. Come shoot with me tomorrow."`, { fig: { player: vet, team: t } })
+      : N(`Coach ${coach}`, '"Losing is loud. Do not listen to it. Listen to me: we fix the defense, the rest follows."', { who: `Coach ${coach}` })];
+    if (k === 'mom') return [N('Mom', `"${pts} points and a win! I yelled so loud the neighbors came over. They stayed for the fourth quarter. Call me when you land."`, { who: 'Mom', fig: null })];
+    return [];
+  }
+  /* the scenes of each chapter. X: the people and helpers playScene has; replay: no answers asked again, the one you gave is shown */
+  function chapterBeats(id, part, X, replay) {
+    const { me, P, t, ag, coach, vet, rv, rt, N, ME, home } = X, S = STORY(), mom = 'Mom', fr = S.friend, wr = S.writer, cl = `Coach ${coach.split(' ').pop()}`;
+    const n = CHAPTERS.findIndex(c => c.id === id) + 1, ch = CHAPTERS[n - 1];
+    const title = N(`Chapter ${n}`, ch.sub, { big: ch.title, bg: String(n), fig: null, snd: 'applause' });
+    /* a question: the options, what each changes, and what follows each; a replay shows only the answer you gave */
+    const ask = (b, opts) => {
+      if (replay) { if (S.pick[id] === undefined) return [b]; const j = S.pick[id], o = opts[j]; return [b, N(b.k, `You: "${o.l}"`, { fig: b.fig }), ...(o.then || [])]; }
+      return [Object.assign(b, { ch: opts.map((o, j) => ({ l: o.l, then: o.then, fx: () => { S.pick[id] = j; if (o.fx) o.fx(); save(); } })) })];
+    };
+    const trust = d => { C.trust = PB.clamp((C.trust ?? 50) + d, 0, 100); }, fans = k => { C.fans = Math.round((C.fans || 0) * k); }, rate = (k, d) => { C.me.r[k] = PB.clamp((C.me.r[k] || 50) + d, 25, 99); C.me.ovr = PB.ovr(C.me.r, C.me.pos); };
+    const said = (cid, j) => S.pick[cid] === j;
+    const B = [];
+    if (id === 'call' && part === 'in') B.push(title,
+      N('The night of the draft', `Your phone has 212 messages on it. The one you open first is from ${mom}.`, { fig: null }),
+      N(mom, `"I watched it four times. Your aunt recorded it on her phone and she was shaking the whole time, so it is mostly ceiling. I am so proud of you."`, { who: mom, fig: null }),
+      N(`${fr}, from ${home}`, `"You owe me twenty dollars. I said you would make it before you were twenty-five and you said shut up." Then: "For real though. Do not forget where the gym key is hidden."`, { who: fr, fig: null }),
+      ...ask(N('Your agent', `"First check clears Friday," ${ag} says. "Everybody you ever met is going to have an idea about what you should buy. What is yours?"`, { who: ag }), [
+        { l: 'A house for my mom', fx: () => fans(1.06), then: [N(mom, '"You do not have to do that." A long pause. "Does it have a yard?"', { who: mom, fig: null })] },
+        { l: 'Nothing yet. I have not done anything.', fx: () => trust(4), then: [N('Your agent', `${ag} laughs. "Your coach is going to love you."`, { who: ag })] },
+        { l: 'A chain. A big one.', fx: () => { fans(1.15); trust(-2); }, then: [N('Online', `It is on every feed by morning: ${me.last} walking out of a jeweler. The comments are split.`, { fig: null })] }]),
+      N('Your road', `${PB.full(me)}, ${t.city}. Get on the floor, and get your first bucket.`, Object.assign({ big: 'Chapter one' }, ME)));
+    if (id === 'call' && part === 'out') B.push(
+      N('After the game', `${wr} is waiting at your locker with a recorder. "First week in the league. What surprised you?"`, { who: wr }),
+      N('You', said('call', 2) ? '"How fast they get to the spot. And how many people saw that chain."' : said('call', 0) ? '"How fast everything is. My mom has a yard now, though, so that is good."' : '"How fast everything is. I have a lot of work to do."', ME),
+      N('Chapter one', 'You are not a prospect anymore. You are a player in this league.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'wall' && part === 'in') B.push(title,
+      N('A hotel room, somewhere', 'Third city in five nights. Your legs feel like somebody else\'s. College seasons ended about now.', Object.assign({}, ME)),
+      vet ? N('The veteran', `${PB.full(vet)} sits down next to you on the bus. "Rookie wall. Everybody hits it. The ones who last figure out what to do with the mornings."`, { fig: { player: vet, team: t } }) : null,
+      ...ask(N('The morning', 'Shootaround is at eleven. It is seven. What do you do with the morning?', { fig: null }), [
+        { l: 'Film with the veteran', fx: () => { trust(4); rate('perD', 1); }, then: [N('Film room', `Two hours of tape. ${vet ? vet.last : 'He'} stops it every ten seconds. "See where his eyes go? He tells you the pass every time."`, { fig: vet ? { player: vet, team: t } : null })] },
+        { l: 'Sleep. Recover.', fx: () => rate('speed', 1), then: [N('Noon', 'Nine hours. You feel like a person again. The legs come back in the second half that night.', ME)] },
+        { l: 'Gym, alone, before anyone is up', fx: () => { rate('close', 1); C.me.sp = (C.me.sp || 0) + 1; }, then: [N('Six a.m.', 'Just you, a rebounding machine and the guy who runs the floor scrubber. Two hundred makes.', ME)] }]),
+      N('Your road', 'Get through the wall. The second half of a season is where rookies are made.', { big: 'Keep going', fig: null }));
+    if (id === 'wall' && part === 'out') B.push(
+      N(mom, '"You looked tired on TV last week. You do not look tired anymore." She is right.', { who: mom, fig: null }),
+      N('Chapter two', 'You went through the wall, not around it.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'rival' && part === 'in' && rv) B.push(title,
+      N(wr, `The column runs on a Tuesday: "${me.last} or ${rv.last}? The ${t.name} and the ${rt.name} took two players at the same position from the same draft. Only one will be the answer."`, { who: wr }),
+      N(`${rv.last}, online`, `${PB.full(rv)} posts your highlight from last week with two words: "Cute. Next."`, { fig: { player: rv, team: rt } }),
+      ...ask(N('The reporters', `"${rv.last} said something about you. Want to respond?"`, { fig: null }), [
+        { l: 'I will see him on the floor.', fx: () => trust(3), then: [N('The locker room', 'The vets nod. Nobody says anything. That is the point.', ME)] },
+        { l: 'Tell him to check the box score.', fx: () => fans(1.2), then: [N('Online', `"CHECK THE BOX SCORE" is on a T-shirt by Thursday. ${rv.last} does not post again.`, { fig: null })] },
+        { l: 'He is good. I am better.', fx: () => { fans(1.08); trust(1); }, then: [N(wr, `${wr} gets the quote in the headline. You come off calm and dangerous.`, { who: wr })] }]),
+      N('Your road', `Beat ${rv.last} head to head, and get in front of him for good.`, Object.assign({ big: 'Same class', fig: { player: rv, team: rt } })));
+    if (id === 'rival' && part === 'out' && rv) B.push(
+      N('After the game', `${rv.last} finds you in the handshake line. "You got me," he says. "This time." He means it as a threat. It sounds like respect.`, { fig: { player: rv, team: rt } }),
+      N('Chapter three', 'Two names from one draft, and right now, yours is first.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'rival' && part === 'miss' && rv) B.push(
+      N(wr, `"${rv.last} has the edge," ${wr} writes. "For now." You cut it out and tape it inside your locker.`, { who: wr }),
+      N('Chapter three', 'Not every rivalry is won. Some are carried.', { big: 'Closed', fig: null }));
+    if (id === 'prove' && part === 'in') B.push(title,
+      N('The summer', `Every team in the league has a file on you now. ${wr}'s preview calls you "a sophomore slump waiting to happen."`, { who: wr }),
+      N(`${fr}, from ${home}`, `"Saw the article. You want me to drive up there and fight him?" "No." "I will." "No."`, { who: fr, fig: null }),
+      ...ask(N(cl, `"What did you work on this summer?" ${cl} asks, the first day back.`, { who: `Coach ${coach}` }), [
+        { l: 'My jumper. Every day.', fx: () => rate('mid', 2), then: [N(cl, '"Show me." You do.', { who: `Coach ${coach}` })] },
+        { l: 'My body. Stronger, faster.', fx: () => { rate('speed', 1); rate('vert', 1); }, then: [N(cl, '"I can see it. Now use it."', { who: `Coach ${coach}` })] },
+        { l: 'Defense. I got cooked last year.', fx: () => { rate('perD', 2); trust(4); }, then: [N(cl, `${cl} almost smiles. "That is the right answer."`, { who: `Coach ${coach}` })] }]),
+      N('Your road', 'Earn a start, and put up a night they cannot write a slump story about.', Object.assign({ big: 'Year two' }, ME)));
+    if (id === 'prove' && part === 'out') B.push(
+      N(wr, `${wr}'s next column starts: "I was wrong about ${me.last}." It runs on the front page.`, { who: wr }),
+      N('Chapter four', 'No slump. A second-year player with a real role.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'prove' && part === 'miss') B.push(
+      N('The bench', 'It has not happened yet. You are still here. That is not nothing.', ME),
+      N('Chapter four', 'Some players take longer. The ones who stay find out how long.', { big: 'Closed', fig: null }));
+    if (id === 'contract' && part === 'in') B.push(title,
+      N('Your agent', `"Last year on the deal," ${ag} says. "From here, every game you play is a number on a page I put in front of thirty general managers."`, { who: ag }),
+      ...ask(N('Your agent', '"So tell me what you want. It changes how I play this."', { who: ag }), [
+        { l: `I want to stay in ${t.city}.`, fx: () => trust(6), then: [N('Your agent', '"Loyal. Teams pay less for loyal. But they remember it."', { who: ag })] },
+        { l: 'Get me the most money.', fx: () => fans(1.05), then: [N('Your agent', `${ag} grins for the first time in a year. "Now we are talking."`, { who: ag })] },
+        { l: 'I want to win. Wherever that is.', fx: () => rate('pass', 1), then: [N('Your agent', '"A ring chaser at your age." A pause. "Smart."', { who: ag })] }]),
+      N('Your road', 'Play like the money depends on it. Then sign.', Object.assign({ big: 'Show me' }, ME)));
+    if (id === 'contract' && part === 'out') B.push(
+      N('The signing', C.contract ? `${C.contract.kind}. ${C.contract.years} year${C.contract.years === 1 ? '' : 's'}, ${C.contract.salary} million a season. ${said('contract', 0) ? 'You stayed loyal, and it paid.' : said('contract', 1) ? `${ag} got the number.` : 'A deal with a chance to win.'}` : 'A new deal.', ME),
+      N(mom, '"So you can stop worrying about money now?" "Mom, I have not worried about money since—" "I meant me. Can I stop worrying."', { who: mom, fig: null }),
+      N('Chapter five', 'Paid. Earned.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'contract' && part === 'miss') B.push(N('Chapter five', 'The deal came, the way deals do. The number is not the story.', { big: 'Closed', fig: null }));
+    if (id === 'lights' && part === 'in') B.push(title,
+      N(wr, `"${me.last} is a good player," ${wr} says on a podcast you were not supposed to hear. "Is that all he is going to be?"`, { who: wr }),
+      N(cl, '"Good is a starting point," the coach says, when you ask him about it. "The All-Stars get the benefit of the whistle, the shots late, the last word. Go take it."', { who: `Coach ${coach}` }),
+      N('Your road', 'Eighty overall. Then an All-Star team.', Object.assign({ big: 'Be great' }, ME)));
+    if (id === 'lights' && part === 'out') B.push(
+      N(mom, `Your mom is in the front row at the All-Star Game wearing a jersey with your name on it and ${fr}'s arm around her.`, { who: mom, fig: null }),
+      N('Chapter six', 'An All-Star. Say it as many times as you want.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'lights' && part === 'miss') B.push(N('Chapter six', 'The All-Star call never came. Plenty of great careers were built anyway.', { big: 'Closed', fig: null }));
+    if (id === 'ring' && part === 'in') B.push(title,
+      vet ? N('The veteran', `${PB.full(vet)}: "I have been in this league a long time. Do you know what I would trade all my numbers for?" He holds up a bare finger.`, { fig: { player: vet, team: t } }) : null,
+      ...ask(N('Team meeting', `${cl} asks the room what it is willing to give up to win.`, { who: `Coach ${coach}` }), [
+        { l: 'Shots. I will take fewer.', fx: () => { trust(6); rate('pass', 1); }, then: [N(cl, '"That is a leader talking."', { who: `Coach ${coach}` })] },
+        { l: 'Nothing. Give me the ball.', fx: () => { fans(1.1); trust(-2); rate('mid', 1); }, then: [N('The locker room', 'A few looks. Nobody argues. Somebody has to want it.', ME)] },
+        { l: 'Sleep. Film every night until we win.', fx: () => { rate('perD', 1); rate('steal', 1); }, then: [N('The film room', 'The lights are on at midnight for the rest of the season.', ME)] }]),
+      N('Your road', 'Get to the playoffs. Then win the last game of the year.', Object.assign({ big: 'Chase it' }, ME)));
+    if (id === 'ring' && part === 'out') B.push(
+      N('The parade', `${t.city} shuts down. ${fr} is on the bus with you somehow, crying harder than anyone.`, Object.assign({ snd: 'roar' }, ME)),
+      N('Chapter seven', 'A champion. They will never take it back.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'ring' && part === 'miss') B.push(N('Chapter seven', 'No ring. You gave the chase everything, and the chase does not always pay.', { big: 'Closed', fig: null }));
+    if (id === 'face' && part === 'in') B.push(title,
+      N(wr, `The cover line: "WHO RUNS THE LEAGUE?" Four faces. Yours is the smallest.`, { who: wr }),
+      N(`${fr}, from ${home}`, '"They made you small on the cover." "I noticed." "Make them reprint it."', { who: fr, fig: null }),
+      N('Your road', 'Eighty-eight overall. Then the MVP.', Object.assign({ big: 'The best' }, ME)));
+    if (id === 'face' && part === 'out') B.push(
+      N('Awards night', `You thank your mom first, then ${fr}, then a high school coach in ${home} who opened the gym on Sundays. The commissioner has to wait.`, Object.assign({ snd: 'applause' }, ME)),
+      N('Chapter eight', 'The Most Valuable Player in the league. Your face is the big one now.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'face' && part === 'miss') B.push(N('Chapter eight', 'Not the MVP. Some of the best who ever played never were.', { big: 'Closed', fig: null }));
+    if (id === 'torch' && part === 'in') B.push(title,
+      N('Training camp', `The new kid has your old number from college on his shoes. He has watched every tape of you there is. He tells you so on day one, which is embarrassing for both of you.`, ME),
+      ...ask(N('The kid', '"Can you show me how you set up the step-back?"', { fig: null }), [
+        { l: 'Every morning. Be here at seven.', fx: () => { trust(6); rate('pass', 1); }, then: [N('Seven a.m.', 'He is there at six-forty. You were never there at six-forty.', ME)] },
+        { l: 'Earn it first, rook.', fx: () => fans(1.04), then: [N('The locker room', 'He earns it in three weeks. You show him anyway.', ME)] }]),
+      N('Your road', 'Two more seasons, and one more twenty-point night to show them the old man can still go.', Object.assign({ big: 'Still here' }, ME)));
+    if (id === 'torch' && part === 'out') B.push(
+      N('The kid', 'He hits the step-back in a playoff game and points at you on the bench before he gets back on defense.', ME),
+      N('Chapter nine', 'You passed it on. That is a kind of winning too.', { big: 'Complete', fig: null, snd: 'roar' }));
+    if (id === 'last' && part === 'in') B.push(title,
+      N(mom, '"Are you going to tell me before you tell the reporters?" "Tell you what?" "Mom knows."', { who: mom, fig: null }),
+      N('Your road', 'Play it out. When you are ready, retire, and the story ends the way you say.', Object.assign({ big: 'One more' }, ME)));
+    if (id === 'last' && part === 'out') B.push(
+      N('The last night', `The building stays full for twenty minutes after the horn. ${fr}, ${mom}, ${ag}, ${wr}: they are all there. ${rv ? `So is ${rv.last}, in a suit, clapping.` : ''}`, Object.assign({ snd: 'roar' }, ME)),
+      N('The end', `${PB.full(me)}. ${trophy(/^Champion, /) ? 'A champion. ' : ''}${trophy(/^MVP, /) ? 'An MVP. ' : ''}${trophy(/^All-Star, /) ? 'An All-Star. ' : ''}${P === 'undrafted' ? 'Undrafted.' : ''} Ten chapters.`, { big: 'Thank you', fig: null }));
+    return B.filter(Boolean);
+  }
   /* ---------- what tonight is about ----------
      The career remembers a little of what has happened (how many games you have started and how many you have come
      off the bench, the role you had last time, the team you were on before, whether you are just back from being hurt
@@ -3267,6 +3505,8 @@
     /* the night it was billed as, in the news; then what the next game will remember of this one */
     if (g.st && !sim && g.res) { const n = storyNews(g.st, g.res, g); if (n) C.news.unshift(n); }
     { const F = C.flags || (C.flags = {}); if (!sim && g.res && !F.cs20 && (g.res.line.pts || 0) >= 20) { F.cs20 = true; (C.cs = C.cs || []).push('first20'); } }
+    if (!sim && g.res && (g.res.line.pts || 0) >= 20 && C.story && C.story.st && C.story.st.torch) C.story.vet20 = true;
+    if (!sim) storyMoment(g);
     remember(g.res);
     socialAfter(g, g.res);
     /* chemistry: every basket between the two of you, a little for a win, and a point lost when a game goes by without one */

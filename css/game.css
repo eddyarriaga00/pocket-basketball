@@ -1334,3 +1334,28 @@ button.arow:active{background:rgba(255,255,255,.05)}.arow.sure b{color:#ff8a96}
 .wnall summary::after{content:" ›";color:var(--mute)}.wnall[open] summary{margin-bottom:10px}
 @media (prefers-reduced-motion:reduce){.snap{animation:none}}
 .pm .pmgrid .pmt b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* the story: answers in a scene, the chapter card, the chapters screen */
+.cut .cch{display:none;flex-direction:column;gap:8px;margin-top:12px}
+.cut .cch.on{display:flex;animation:cbig .35s cubic-bezier(.2,.75,.2,1) both}
+.cut .cch button{margin:0;min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font-weight:700;font-size:15px;text-align:left}
+.cut .cch button:active{background:#fff;color:#0b0b0d;transform:scale(.98)}
+.card.story .kick{margin:0 0 2px}
+.card.story h3{margin:0 0 4px;font-size:22px}
+.card.story .sg{display:flex;gap:8px;align-items:baseline;margin:6px 0;color:var(--ink)}
+.card.story .sg i{font-style:normal;width:14px;color:var(--mute)}
+.card.story .sg.d{color:var(--mute);text-decoration:line-through}
+.card.story .sg.d i{color:#fff;text-decoration:none}
+.card.story .sdots{display:flex;gap:5px;margin:12px 0 10px}
+.card.story .sdots i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.12)}
+.card.story .sdots i.dw{background:#fff}
+.card.story .sdots i.dm{background:rgba(255,255,255,.38)}
+.card.story .sdots i.dn{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px #fff}
+.card.story button{width:100%;margin:0}
+.card.chap{margin-bottom:10px}
+.card.chap h3{margin:2px 0 4px}
+.card.chap.cl{opacity:.45}
+.card.chap.cw h3::after{content:" ✓";color:var(--mute)}
+.card.chap.cn{box-shadow:inset 0 0 0 1px #fff}
+.card.chap button{width:100%;margin:8px 0 0}
+.card.chap h3,.card.chap .kick{color:var(--ink)}
+.card.chap button.ghost,.card.story button.ghost{color:#fff;border-color:rgba(255,255,255,.22)}

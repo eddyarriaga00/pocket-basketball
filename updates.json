@@ -1,4 +1,11 @@
 [
+  { "id": "2026-12-06d", "v": "1.3.0", "date": "Dec 6", "name": "Your story", "lines": [
+    ["new", "Ten chapters, from The Call to The Last Dance"],
+    ["new", "Scenes ask you things, and your answers stick"],
+    ["new", "Your mom, a friend from home, a beat writer"],
+    ["new", "Moments after big nights, rival wins and slumps"],
+    ["new", "Watch any chapter again"]
+  ] },
   { "id": "2026-12-06c", "v": "1.2.6", "date": "Dec 6", "name": "Solid tabs", "lines": [
     ["look", "The hub's tab bar no longer shows text through it"]
   ] },

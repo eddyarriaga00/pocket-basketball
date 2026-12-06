@@ -198,6 +198,9 @@ The two node tools need Playwright (`npm i -g playwright`).
 - [x] 1.2.2 Cleaner player: flat straps, no shards under a raised arm, rounder shoes, toes down in the air (2026-11-27)
 - [x] 1.2.3 Alive at rest: breathing, weight shifts, a level head on the move, eased starts and stops (2026-11-27)
 - [x] 1.2.4 Clean jumps: the old drawn head no longer shows at the hip (2026-12-06)
+- [x] 1.2.5 Real offense: computer teams attack late in the clock (about 37 threes a game), a dropped phone gets its man back (2026-12-06)
+- [x] 1.2.6 Solid tabs (2026-12-06)
+- [x] 1.3.0 Your story: ten chapters with goals, choices that stick, people, moments between chapters, the story screen (2026-12-06)
 
 ## Open
 
