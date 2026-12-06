@@ -7,9 +7,9 @@ const [SCENE = 'fake', VIEW = 'side', NF = '8', DT = '0.05', COLS = '4'] = proce
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept());
   const srv = await require('./serve-test').serve(); await pg.goto(srv.url);
   await pg.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), null, { timeout: 60000 });
-  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.click('#go');
-  if (SCENE === 'tip') await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'tip', null, { timeout: 90000 });
-  else await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 90000 });
+  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('#go').click());
+  if (SCENE === 'tip') await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'tip', null, { timeout: 180000 });
+  else await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 180000 });
   await pg.evaluate(([SCENE, VIEW]) => {
     const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden!important} canvas{visibility:visible!important}'; document.head.appendChild(st);
     const G = PB.Game.dbg.state(), u = G.user, hz = u.team === 0 ? 1 : -1; PB.R.lock.fov = 60; PB.R.resize(); PB.settings = PB.settings || {}; PB.settings.replays = false;

@@ -4,6 +4,7 @@ What changed, newest first. The full list is the git log; the order of work is [
 
 ## 2026-11-18 · the pocket player
 
+- No stray ball at the hip: the old drawn head (from before the current model) was hidden, but the check that hides shirt lettering facing away from the camera showed it again whenever it faced the camera, so most players carried a small head-colored ball at hip height through every jump, shot, layup and dunk. It is out of that check now and stays hidden.
 - Alive at rest: a man standing still breathes with his shoulders as well as his chest, his weight drifts from side to side on a slow rhythm of his own (each player's is a little different, so five men standing do not sway together), and his head wanders a little. On the move the head stays steadier than the body under it: about half of its lean off upright is taken back out as he walks and runs, so the big head no longer bobs with every pitch and roll of the chest.
 - Smoother strides: the legs follow a speed of their own, eased toward the real one (quick to pick up, slower to let go), so a stop is a last settling step instead of a snap from mid-stride to standing, and a change of pace does not jerk from one gait to the next; the cadence (steps a second) is eased as well instead of changing rate between two frames.
 - A smoother jersey: a third more triangles, and one more soft pass after the mesh is cut down (on the shorts too), which irons out the small facets and the wavy edges at the armholes and the neckline.

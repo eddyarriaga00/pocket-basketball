@@ -1260,7 +1260,7 @@
     const R = TPL.headR;
     const fi = (d.look && d.look.face != null ? +d.look.face : look.face || 0) % FACES.length; TPL.headGeos = TPL.headGeos || [];
     const HG = TPL.headGeos[fi] || (TPL.headGeos[fi] = headGeometries(R, FACES[fi]));
-    const hg = new T.Group(); put(head, TPL.decals.headC, hg); hg.userData.faceM = faceM; if (TPL.model && !PB.mannequin) hg.visible = false;   // the model has its own head
+    const hg = new T.Group(); put(head, TPL.decals.headC, hg); hg.userData.faceM = faceM; if (TPL.model && !PB.mannequin) { hg.visible = false; dcl.pop(); }   // the model has its own head (and out of the lettering's facing test, which would show it again)
     hg.add(new T.Mesh(HG.skin, skinMat(d.skin || 0)));
     hg.add(new T.Mesh(HG.face, FACE_MAT));
     { const bl = new T.Mesh(HG.blink, skinMat(d.skin || 0)); bl.visible = false; hg.add(bl); hg.userData.blink = bl; hg.userData.bph = Math.random() * 4; }

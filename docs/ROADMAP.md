@@ -188,3 +188,18 @@ The two node tools need Playwright (`npm i -g playwright`).
       your games and grow about five points a season
 - [x] Draw calls (2026-11-25): each player's lettering is one sheet and one mesh (236 draws a frame to about 222);
       the shadows are one instanced mesh since 2026-11-17
+
+## The pocket player, after the list (2026-11-26 to 2026-12-06)
+
+- [x] 1.1.5 Full quality: always drawn at the screen's full sharpness, jerseys that bend with the body (2026-11-26)
+- [x] 1.1.6 Proper shorts: two real legs, clothes that bend in a stance, shoes in one piece, the stance only when guarding someone (2026-11-27)
+- [x] 1.2.0 Fits your phone: online/offline on the title screen, 28 new achievements, What's new as snapshots, a smaller park menu, no doubled notch gap (2026-11-27)
+- [x] 1.2.1 By the rules: a smaller green window, no dunks from behind the board, stepping on the line is out, a ball in the air can be saved (2026-11-27)
+- [x] 1.2.2 Cleaner player: flat straps, no shards under a raised arm, rounder shoes, toes down in the air (2026-11-27)
+- [x] 1.2.3 Alive at rest: breathing, weight shifts, a level head on the move, eased starts and stops (2026-11-27)
+- [x] 1.2.4 Clean jumps: the old drawn head no longer shows at the hip (2026-12-06)
+
+## Open
+
+- [ ] `tools/online-run.js`: one guest's stick sometimes does not move his man on the host
+- [ ] A sliver of jersey can show at the front of the shorts in a very deep stance

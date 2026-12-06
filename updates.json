@@ -1,4 +1,7 @@
 [
+  { "id": "2026-12-06", "v": "1.2.4", "date": "Dec 6", "name": "Clean jumps", "lines": [
+    ["fix", "No stray ball at the hip when players jump"]
+  ] },
   { "id": "2026-11-27d", "v": "1.2.3", "date": "Nov 27", "name": "Alive at rest", "lines": [
     ["feel", "Standing still he breathes, shifts and looks around"],
     ["feel", "Every player sways on his own rhythm"],
