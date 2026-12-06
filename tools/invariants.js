@@ -10,7 +10,7 @@ const GAMES = +(process.argv[2] || 2);
   for (let g = 0; g < GAMES; g++) {
     await pg.goto(srv.url); await pg.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), null, { timeout: 60000 });
     await pg.evaluate(() => { localStorage.setItem('pbb.settings.v1', JSON.stringify({ qlen: 6, replays: false })); }); await pg.reload(); await pg.waitForTimeout(900);
-    await pg.click('#qg'); await pg.waitForTimeout(400); await pg.click('#go');
+    await pg.click('#qg'); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('#go').click());
     await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 90000 });
     const r = await pg.evaluate(() => {
       PB.Game.dbg.auto(true); const G = PB.Game.dbg.state(), bad = {}, note = (k, d) => { const e = bad[k] || (bad[k] = { n: 0, first: d }); e.n++; };

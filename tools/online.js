@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   for (const [n, pg] of [['A', A], ['B', B]]) { pg.on('pageerror', e => errs.push(n + ' ' + e.message)); pg.on('dialog', d => d.accept()); }
   await A.goto(s.url); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('pbb.tut', '1'); }); await A.reload();
   await A.waitForFunction(() => window.PB && PB.Career && document.querySelector('#newc'), { timeout: 120000 });
-  await A.click('#newc'); await A.fill('#fn', 'Alpha'); await A.fill('#ln', 'One'); for (let k = 0; k < 4 && (await A.$('#go')); k++) await A.click('#go');
+  await A.click('#newc'); await A.fill('#fn', 'Alpha'); await A.fill('#ln', 'One'); for (let k = 0; k < 4 && (await A.$('#go')); k++) await A.click('#go', { noWaitAfter: true });
   await A.waitForFunction(() => PB.Game.active && PB.G && PB.G.park, null, { timeout: 90000 });
   /* the sheet opens from the Online button */
   /* both start online in the public park by themselves; then A opens his own park and B comes in by A's invite link */

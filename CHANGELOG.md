@@ -4,6 +4,7 @@ What changed, newest first. The full list is the git log; the order of work is [
 
 ## 2026-11-18 · the pocket player
 
+- The career hub's tab bar is solid: text scrolling under it no longer reads through the icons.
 - Smarter computer offense. Computer teams were taking about 60 threes a game (the league takes about 35) and drawing 12 fouls (the league 19): the ball went round the arc to the open man until the shot clock forced a three from wherever it was. Now a handler goes at the rim once the clock is under twelve, passes less late in the clock, and a three off the dribble or after holding the ball needs a little more than its points say. Six games: 108 points, 88 shots, 37 threes at 35%, 19 free throws, 17 fouls, 45% from the floor (the league: 114, 89, 35 at 36%, 22, 19, 47.5%). Your own shooting is untouched.
 - Online: a guest whose phone went quiet for twelve seconds used to lose his man to the computer for the rest of the game; when his phone comes back he gets him back ("... is back"), and nothing he pressed while gone is played.
 - No stray ball at the hip: the old drawn head (from before the current model) was hidden, but the check that hides shirt lettering facing away from the camera showed it again whenever it faced the camera, so most players carried a small head-colored ball at hip height through every jump, shot, layup and dunk. It is out of that check now and stays hidden.

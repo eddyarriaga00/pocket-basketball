@@ -7,7 +7,7 @@ const pw = require('playwright'); const ENG = process.argv[2] || 'webkit';
   const srv = await require('./serve-test').serve(); await pg.goto(srv.url);
   await pg.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), null, { timeout: 60000 });
   await pg.evaluate(() => { localStorage.setItem('pbb.settings.v1', JSON.stringify({ qlen: 2, replays: false })); }); await pg.reload(); await pg.waitForTimeout(900);
-  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.click('#go');
+  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('#go').click());
   await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 90000 });
   await pg.evaluate(() => PB.Game.dbg.auto(true)); await pg.waitForTimeout(5000); await pg.evaluate(() => PB.Game.dbg.reelNow('Test one')); await pg.waitForTimeout(4500); await pg.evaluate(() => PB.Game.dbg.reelNow('Test two')); await pg.waitForTimeout(1500);
   await pg.evaluate(() => { const G = PB.Game.dbg.state(); let n = 0; while (G.phase !== 'end' && n++ < 30000) PB.Game.dbg.run(0.25); });

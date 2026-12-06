@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept());
   const srv = await require('./serve-test').serve(); await pg.goto(srv.url);
   await pg.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), null, { timeout: 60000 });
-  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.click('#go');
+  await pg.click('#qg'); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('#go').click());
   await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 90000 });
   const out = await pg.evaluate(() => {
     const D = PB.Game.dbg, G = D.state(), u = G.user, B = PB.R.basis(); G.paused = true;

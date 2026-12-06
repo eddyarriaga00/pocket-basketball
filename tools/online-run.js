@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
   const { A, B, C } = pages;
   await A.goto(s.url); await A.evaluate(lo => { localStorage.clear(); localStorage.setItem('pbb.tut', '1'); if (lo) localStorage.setItem('pbb.settings.v1', JSON.stringify({ gfx: 'Low' })); }, !!process.env.LOW); await A.reload();
   await A.waitForFunction(() => window.PB && PB.Career && document.querySelector('#newc'), { timeout: 120000 });
-  await A.click('#newc'); await A.fill('#fn', 'Alpha'); await A.fill('#ln', 'One'); for (let k = 0; k < 4 && (await A.$('#go')); k++) await A.click('#go');
+  await A.click('#newc'); await A.fill('#fn', 'Alpha'); await A.fill('#ln', 'One'); for (let k = 0; k < 4 && (await A.$('#go')); k++) await A.click('#go', { noWaitAfter: true });
   await A.waitForFunction(() => PB.Game.active && PB.G && PB.G.park, null, { timeout: 90000 });
   await A.waitForFunction(() => PB.Career.net.state().on, null, { timeout: 15000 }).catch(() => fails.push('A did not start online'));
   for (const pg of [B, C]) {

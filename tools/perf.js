@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
     const p2 = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); p2.on('dialog', d => d.accept()); p2.on('pageerror', e => console.log('PAGE', e.message));
     await p2.goto(srv.url); await p2.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), null, { timeout: 60000 });
     await p2.evaluate(g => { PB.settings.gfx = g; }, gfx);
-    await p2.click('#qg'); await p2.waitForTimeout(400); await p2.click('#go');
+    await p2.click('#qg'); await p2.waitForTimeout(400); await p2.click('#go', { noWaitAfter: true });
     await p2.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().phase === 'live', null, { timeout: 90000 }); await p2.waitForTimeout(1000);
     console.log(gfx.padEnd(5), 'arena', JSON.stringify(await measure(p2))); await p2.close();
   }

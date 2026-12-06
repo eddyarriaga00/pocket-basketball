@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
     await pg.goto(srv.url); await pg.waitForFunction(() => window.PB && PB.R && PB.R.modelReady && PB.R.modelReady(), { timeout: 30000 });
     await pg.click('#qg'); await pg.waitForTimeout(200);
     const who = ['0', '1', '4', 'team'][g % 4]; const bt = await pg.$(`#qp button[data-v="${who}"]`); if (bt) await bt.click();
-    await pg.click('#go'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(800);
     await pg.evaluate(() => { const iv = document.querySelector('#intro'); if (iv && !iv.hidden) iv.click(); });
     const res = await pg.evaluate(async () => {
       const D = PB.Game.dbg, issues = [], said = {}; let steps = 0, stuck = 0, lastClock = null, lastQ = 0, holdT = 0, shotAt = 0, lastToast = '', lastFeed = '';

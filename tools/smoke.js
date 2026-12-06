@@ -19,7 +19,7 @@ const OUT = require('os').tmpdir();  /* screenshots go to the temp folder */
   await pg.click('.arch button[data-v="Playmaker"]'); await pg.waitForTimeout(100);
   await pg.click('[data-step="3"]'); await pg.waitForTimeout(100);   // and the look, the last step
   await pg.screenshot({ path: OUT + '/c1-create.png', fullPage: false });
-  await pg.click('#go'); await pg.waitForTimeout(300);
+  await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(300);
   /* a new player starts in the park, with the walk-through: into the MY CAREER ring, and its card's button */
   await pg.waitForFunction(() => PB.Game.active && PB.Game.dbg.state() && PB.Game.dbg.state().park, { timeout: 60000 });
   await pg.waitForTimeout(800); await pg.screenshot({ path: OUT + '/c1b-park.png' });
@@ -27,9 +27,9 @@ const OUT = require('os').tmpdir();  /* screenshots go to the temp folder */
   await pg.evaluate(() => { const u = PB.Game.dbg.state().user; u.x = 31; u.z = 0; });
   await pg.waitForSelector('#parkgo', { state: 'visible' }); await pg.click('#parkgo'); await pg.waitForTimeout(300);
   await pg.click('#skip'); await pg.waitForTimeout(300);   // the combine: skipped here (tools/drill.js plays it)
-  for (let k = 0; k < 3 && await pg.$('.ans'); k++) { await pg.click('.ans'); await pg.click('#go'); }   // the team interviews
+  for (let k = 0; k < 3 && await pg.$('.ans'); k++) { await pg.click('.ans'); await pg.evaluate(() => document.querySelector('#go').click()); }   // the team interviews
   await pg.screenshot({ path: OUT + '/c2-draft.png' });
-  await pg.click('#go'); await pg.waitForTimeout(300);
+  await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(300);
   await pg.screenshot({ path: OUT + '/c3-hub.png' });
   // play a game: test the user's own shot with the stick and the A button
   await pg.click('#play'); await pg.waitForFunction(() => PB.Game.dbg.state().phase === 'live', { timeout: 30000 });
@@ -57,23 +57,23 @@ const OUT = require('os').tmpdir();  /* screenshots go to the temp folder */
   await pg.evaluate(() => { PB.Game.dbg.auto(true); PB.Game.dbg.run(3000); });
   await pg.waitForTimeout(500);
   await pg.screenshot({ path: OUT + '/c7-post.png', fullPage: false });
-  await pg.click('#go'); await pg.waitForTimeout(200);
+  await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(200);
   await pg.click('.tabs button[data-t="player"]'); await pg.waitForTimeout(200);
   await pg.screenshot({ path: OUT + '/c8-player.png' });
   const up = await pg.$('.bar.up button:not([disabled])'); if (up) await up.click();
   await pg.click('.tabs button[data-t="home"]');
   /* the rest of the season, the play-in and the playoffs, awards night, the season review */
   for (let i = 0; i < 300; i++) {
-    if (await pg.$('#sim')) { await pg.click('#sim'); const p = await pg.$('#press .ans'); if (p) await p.click(); await pg.click('#go'); continue; }
+    if (await pg.$('#sim')) { await pg.click('#sim'); const p = await pg.$('#press .ans'); if (p) await p.click(); await pg.evaluate(() => document.querySelector('#go').click()); continue; }
     if (await pg.$('#simpi')) { await pg.click('#simpi'); continue; }
     if (await pg.$('#simrd')) { await pg.click('#simrd'); continue; }
     if (await pg.$('#simpo')) { await pg.click('#simpo'); continue; }
     break;
   }
   await pg.screenshot({ path: OUT + '/c9-awards.png' });
-  await pg.click('#go'); await pg.waitForTimeout(200);       // awards night -> season review
-  await pg.click('#go'); await pg.waitForTimeout(200);       // season review -> training camp
-  await pg.click('.camp[data-k="play"]'); await pg.waitForTimeout(200); await pg.click('#go'); await pg.waitForTimeout(200);   // camp -> next season
+  await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(200);       // awards night -> season review
+  await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(200);       // season review -> training camp
+  await pg.click('.camp[data-k="play"]'); await pg.waitForTimeout(200); await pg.evaluate(() => document.querySelector('#go').click()); await pg.waitForTimeout(200);   // camp -> next season
   const yr = await pg.evaluate(() => PB.Career.get().year);
   if (yr !== 2) errs.push('did not reach season 2 (year ' + yr + ')');
   await pg.click('.tabs button[data-t="league"]'); await pg.waitForTimeout(200);

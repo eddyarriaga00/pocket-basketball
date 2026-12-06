@@ -1,4 +1,7 @@
 [
+  { "id": "2026-12-06c", "v": "1.2.6", "date": "Dec 6", "name": "Solid tabs", "lines": [
+    ["look", "The hub's tab bar no longer shows text through it"]
+  ] },
   { "id": "2026-12-06b", "v": "1.2.5", "date": "Dec 6", "name": "Real offense", "lines": [
     ["feel", "Computer teams attack the rim, not just the arc"],
     ["feel", "About 37 threes a game, like the league"],
