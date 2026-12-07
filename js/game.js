@@ -2868,9 +2868,65 @@
   }
   /* leaving a game from the pause menu: it ends here, nothing is recorded, and you are back where you came from */
   const netG = () => !!(G && G.net && G.net.role === 'guest' && !G.asNet);
-  function quitGame() {
+  /* ---------- saving a game in the middle ----------
+     A game that came with opts.save (a career night, a season game, a quick game) is written down every few seconds
+     and whenever the app goes to the background: the score, the clock, the quarter, every man's line and who is on
+     the floor. The phone can close the app at any time; the game is there to pick up, at an inbound, the next time. */
+  const MID = 'pbb.midgame';
+  const canSave = () => !!(G && opts && opts.save && PB.Game.active && !G.drill && !G.park && !G.half && !G.net && !opts.scenario && G.phase !== 'end' && G.phase !== 'tip' && G.phase !== 'buzzer' && !G.stintDone && G.t > 3 && !(G.clock <= 0.05 && G.q >= 4 && G.score[0] !== G.score[1]));
+  function midSnap() {
+    const id = x => x && x.d && x.d.id, line = st => { const o = {}; for (const k in st) if (typeof st[k] === 'number' && st[k]) o[k] = st[k]; return o; };
+    const floor = [0, 1].map(t => G.pl.filter(p => p.team === t).sort((a, b) => a.slot - b.slot)), lines = {}, en = {};
+    for (const p of G.pl) { lines[id(p)] = line(p.st); en[id(p)] = Math.round((p.energy ?? 1) * 100) / 100; }
+    if (G.bench) for (const t of [0, 1]) for (const b of G.bench[t]) { lines[id(b)] = line(b.st); en[id(b)] = Math.round((b.energy ?? 1) * 100) / 100; }
+    const poss = G.ball.holder ? G.ball.holder.team : G.poss != null ? G.poss : 0;
+    /* saved on the horn at the end of a period: it is kept as the start of the next one */
+    let q = G.q, clock = G.clock, qsc = (G.qsc || []).map(x => x.slice()), tf = G.tf.slice(), to = G.to.slice();
+    if (clock <= 0.05) { qsc.push(G.score.slice()); q++; clock = q > 4 ? Math.max(60, G.qlen * 60 * 5 / 12) : G.qlen * 60; tf = [0, 0]; if (q === 3 || q === 5) to = [2, 2]; }
+    return { v: 1, at: Date.now(), save: opts.save, ver: PB.VERSION,
+      teams: G.teams.map(t => t.id), names: G.teams.map(t => t.ab || t.id), user: G.user ? G.user.d.id : null, uname: G.user ? G.user.name : null,
+      floor: floor.map(f => f.map(id)), bench: G.bench ? G.bench.map(b => b.map(id)) : null, starters: G.starters ? G.starters.map(s => s.map(id)) : null,
+      played: G.playedBy ? G.playedBy.map(x => [x.team, id(x)]) : null, lines, en,
+      q, clock: Math.round(clock * 10) / 10, qlen: G.qlen, score: G.score.slice(), qsc, flow: (G.flow || []).slice(-80), tf, to,
+      poss, tip: G.tipWinner, grade: G.grade, gradeLog: (G.gradeLog || []).slice(-60), tko: G.tko ? G.tko.m : 0, stint: G.stint, featN: G.featN, ptsSaid: G.ptsSaid,
+      chem: G.chem ? [G.chem.toMe, G.chem.fromMe] : null, shots: (G.shotLog || []).filter(x => x.user).slice(-60) };
+  }
+  function midSave() { if (!canSave()) return false; try { localStorage.setItem(MID, JSON.stringify(midSnap())); G.saveT = G.t; return true; } catch (e) { return false; } }
+  function midClear() { try { localStorage.removeItem(MID); } catch (e) { /* fine */ } }
+  /* the saved game put back: the same ten (or whoever was on the floor), their lines, the clock and the score */
+  function midLineups(o) {
+    const S0 = o.resume, pool = [0, 1].map(t => (o.rosters[t] || []).concat((o.bench && o.bench[t]) || []));
+    const find = (t, i) => pool[t].find(d => d && d.id === i);
+    const fl = S0.floor.map((f, t) => f.map(i => find(t, i)));
+    if (fl.some(f => f.some(x => !x)) || fl.some((f, t) => f.length !== (o.rosters[t] || []).length)) return false;   // the rosters changed since: start it fresh
+    o.rosters = fl;
+    if (S0.user && fl.some(f => f.some(d => d.id === S0.user))) o.userId = S0.user;
+    if (o.bench) o.bench = [0, 1].map(t => { const ids = (S0.bench && S0.bench[t]) || []; const L = ids.map(i => find(t, i)).filter(Boolean); for (const d of pool[t]) if (d && !L.includes(d) && !fl[t].includes(d)) L.push(d); return L; });
+    return true;
+  }
+  function midApply(S0) {
+    const all = G.pl.map(p => ({ o: p, team: p.team })).concat(G.bench ? [0, 1].flatMap(t => G.bench[t].map(b => ({ o: b, team: t }))) : []);
+    const byId = {}; for (const a of all) byId[a.o.d.id] = a;
+    for (const a of all) { const L = S0.lines[a.o.d.id]; if (L) Object.assign(a.o.st, L); if (S0.en[a.o.d.id] !== undefined) a.o.energy = S0.en[a.o.d.id]; }
+    if (G.starters && S0.starters) G.starters = [0, 1].map(t => G.starters[t].map((s, i) => { const a = byId[S0.starters[t][i]]; if (!a) return s; if (G.bench[t].includes(a.o)) return a.o; const p = a.o; return p.d ? { d: p.d, r: p.r, ht: p.ht, name: p.name, num: p.num, st: p.st, energy: p.energy } : s; }));
+    if (G.played && S0.played) { G.played = []; G.playedBy = []; for (const [t, i] of S0.played) { const a = byId[i]; if (a) { G.played.push(a.o.st); G.playedBy.push({ d: a.o.d, team: t }); } } for (const p of G.pl) if (!G.played.includes(p.st)) { G.played.push(p.st); G.playedBy.push({ d: p.d, team: p.team }); } }
+    G.q = S0.q; G.clock = S0.clock; G.score = S0.score.slice(); G.qsc = S0.qsc.map(x => x.slice()); G.flow = S0.flow.map(x => x.slice()); G.tf = S0.tf.slice(); G.to = S0.to.slice();
+    G.tipWinner = S0.tip ?? 0; G.grade = S0.grade || 0; G.gradeLog = S0.gradeLog || []; if (G.tko) G.tko.m = S0.tko || 0; G.featN = S0.featN; G.ptsSaid = S0.ptsSaid; G.pmLast = G.score.slice();
+    if (S0.stint !== undefined) G.stint = S0.stint;
+    if (G.chem && S0.chem) { G.chem.toMe = S0.chem[0]; G.chem.fromMe = S0.chem[1]; }
+    G.shotLog = (S0.shots || []).slice();
+    if (G.user && !G.switching) $('#grade').innerHTML = `<b>${gradeLetter(G.grade)}</b><span>Grade</span>`;
+    /* back on the floor: both sides set, the ball inbounded by whoever had it */
+    const t = S0.poss === 1 ? 1 : 0;
+    for (const p of G.pl) { const c = toCourt(t, SPOTS[p.slot][0][0] * 0.8, p.team === t ? 58 : 40); p.x = c.x; p.z = c.z; p.vx = p.vz = 0; p.face = p.team === 0 ? 0 : Math.PI; }
+    G.phase = 'dead'; G.deadT = 1.8; G.poss = null; inboundTo(t, toCourt(t, 0, 70)); G.shotClock = 24;
+    G.then = () => inboundTo(t, toCourt(t, 0, 70));
+    setTimeout(() => { if (G) { toast(`Picked up · ${clockTxt()}`, 'call'); feed(`Back where you left it · ${G.teams[0].ab || G.teams[0].id} ${G.score[0]}, ${G.teams[1].ab || G.teams[1].id} ${G.score[1]}`); } }, 400);
+  }
+  function quitGame(keep) {
     if (G && G.net && !G.net.over) { netQuit(); return; }
     const o = opts; cancelAnimationFrame(raf);
+    if (o.save && !keep) midClear();
     AU().muffle(false); if (AU().pulse) AU().pulse(false); if (AU().crowd) AU().crowd.on(false); if (PB.booth) PB.booth.stop();
     if (R.cine) R.cine(null); if (R.setIntro) R.setIntro(0);
     for (const id of ['#pause', '#intro', '#cine']) { const e = $(id); if (e) e.hidden = true; }
@@ -3487,8 +3543,9 @@
       <tr><td>Threes</td><td>${a.tpm}-${a.tpa}</td><td>${c.tpm}-${c.tpa}</td></tr>
       <tr><td>Rebounds</td><td>${a.reb}</td><td>${c.reb}</td></tr><tr><td>Turnovers</td><td>${a.tov}</td><td>${c.tov}</td></tr></table>
       ${u && !G.switching ? `<p class="mute">You: ${u.pts} pts, ${u.reb} reb, ${u.ast} ast · grade ${gradeLetter(G.grade)}</p>` : ''}
-      <button class="big" id="h2">Second half</button></div>`;
+      <button class="big" id="h2">Second half</button>${canSave() ? '<button class="ghost sm" id="h2sv">Save and quit<small>the second half waits for you</small></button>' : ''}</div>`;
     $('#h2').onclick = () => { ov.hidden = true; G.paused = false; AU().muffle(false); };
+    if ($('#h2sv')) $('#h2sv').onclick = () => { if (midSave()) { ov.hidden = true; quitGame(true); } };
   }
   function finish() {
     if (G.net && G.net.role === 'host' && !G.net.over) {   // the last frame tells the other phone how it ended
@@ -3497,7 +3554,7 @@
       setTimeout(() => G.net.link.end && G.net.link.end(), 4000); }
     if (R.cine) R.cine(null);
     { const wg = $('#warmgo'); if (wg) { wg.remove(); const fm = $('#ftmsg'); if (fm) { fm.hidden = true; fm.textContent = ''; } } }
-    G.phase = 'end';
+    G.phase = 'end'; if (opts.save) midClear();
     $('#game').classList.remove('park'); { const pc = $('#parkcard'); if (pc) pc.hidden = true; const tu = $('#tut'); if (tu) tu.hidden = true; }
     cancelAnimationFrame(raf);
     const quiet = G.park;   // walking out of the park is not the end of a game: no horn, no crowd, no call
@@ -3854,6 +3911,7 @@
       for (let i = 0; i < n && G.phase !== 'end'; i++) step(dt / n);
       if (G.phase === 'end') return;
       if (G.net) netHost(dt);
+      if (opts.save && G.t - (G.saveT || 0) > 6) midSave();
       record(dt);
       if (G.reelPend && G.t >= G.reelPend.at) reelTake();
       if (G.replayAt && G.t >= G.replayAt) { G.replayAt = 0; startReplay(); }
@@ -3964,7 +4022,8 @@
     window.addEventListener('resize', () => R.resize());
     /* the view's own size changing (a phone's bar sliding away changes it without a window resize) */
     if (window.ResizeObserver) new ResizeObserver(() => R.resize()).observe($('#game'));
-    document.addEventListener('visibilitychange', () => { if (document.hidden && PB.Game.active && !G.paused) pause(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && PB.Game.active) { midSave(); if (!G.paused) pause(true); } });
+    window.addEventListener('pagehide', () => { if (PB.Game.active) midSave(); });
   }
   /* the box score as it stands, for the pause menu: everyone who has played, the five on the floor first */
   function liveBox() {
@@ -4013,7 +4072,8 @@
           return `<span class="${ok ? 'w' : ''}">${ok ? '✓' : '○'} ${g.text}${g.k !== 'grade' ? ` <small>(${v})</small>` : ''}</span>`; }).join('')}</div>` : ''}
         ${G.user && !G.drill && (G.poss === 0 || G.phase === 'dead') && G.to[0] > 0 ? `<button class="ghost" id="pto">Timeout <small>${G.to[0]} left this half</small></button>` : ''}
         <button class="ghost" id="ps">${G.drill ? (opts.warm ? 'Tip off' : 'Finish') : 'Sim to the end'}</button>
-        ${G.drill && opts.warm ? '' : `<button class="ghost" id="pq">Quit${G.drill ? '' : ' game'}<small>${opts.career ? 'nothing is recorded: the game stays on your schedule' : 'leave without a result'}</small></button>`}
+        ${canSave() ? '<button class="ghost" id="psv">Save and quit<small>pick it up later right where you left it</small></button>' : ''}
+        ${G.drill && opts.warm ? '' : `<button class="ghost" id="pq">Quit${G.drill ? '' : ' game'}<small>${opts.career ? 'nothing is recorded: the game stays on your schedule' : 'leave without a result'}${opts.save ? ', and the save is thrown away' : ''}</small></button>`}
         ${G.drill ? '' : teamCompare()}
         <p class="fine ptip">${G.drill ? '' : 'Coaching has the playbook and your defense. Options has the camera, sound and the controls.'}</p></section><section data-t="coach">
         ${G.user && !G.drill && !G.switching ? (() => {
@@ -4075,6 +4135,7 @@
         pause(true);
       };
       $('#ps').onclick = () => { ov.hidden = true; G.paused = false; if (G.drill) finish(); else simRest(); };
+      if ($('#psv')) $('#psv').onclick = () => { if (midSave()) { toast('Saved', 'call'); quitGame(true); } else $('#psv').innerHTML = 'Could not save here<small>the phone is out of room, or the game cannot be saved now</small>'; };
       if ($('#pq')) $('#pq').onclick = () => { const b = $('#pq'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.innerHTML = 'Tap again to quit<small>this game ends now, with no result</small>'; b.classList.add('warn'); return; } quitGame(); };
     }
   }
@@ -4086,6 +4147,10 @@
     /* the park, online: career.js's online controller tells the game who is here and where */
     net: { join: (id, n, d) => netJoin(id, n, d), move: (id, s) => netMove(id, s), leave: id => netLeave(id), here: () => !!(G && G.park && G.netP && PB.Game.active), frameSize: () => (G && G.net && G.net.lastLen) || 0 },
     toast: (t, k) => { if (G && PB.Game.active) toast(t, k); },
+    /* the game saved in the middle, if there is one: { save, teams, names, score, q, clock, at, ... } */
+    saved: () => { try { return JSON.parse(localStorage.getItem(MID) || 'null'); } catch (e) { return null; } },
+    dropSave: () => midClear(),
+    saveNow: () => midSave(),
     /* o: { teams:[userTeam, oppTeam], rosters:[[5],[5]], userId, qlen, floor, strength:[a,b], diff, onEnd } */
     start(o) {
       /* Building the arena and its players takes a moment on a phone, and used to be a frozen screen after the tap. A
@@ -4109,7 +4174,8 @@
       /* the shootaround: before a real game, a minute on the floor by yourself to find your shot. Tip off whenever you
          like. Make five and you start the night loose (a little of the Takeover meter already in). Not before a
          drill, the park, a scenario or the blacktop, and not when a script is driving the page. */
-      if (!o._warm && !o.net && !o.drill && !o.park && !o.scenario && !o.half && !o.switching && !o.enterAt && !(o.stints && o.stints[0][0] > 0) && o.userId && !(PB.settings && PB.settings.warmOn === 'Off') && (!navigator.webdriver || PB.forceWarm)) {
+      if (o.resume && !o._lined) { o._lined = true; if (!midLineups(o)) { delete o.resume; midClear(); } }
+      if (!o._warm && !o.resume && !o.net && !o.drill && !o.park && !o.scenario && !o.half && !o.switching && !o.enterAt && !(o.stints && o.stints[0][0] > 0) && o.userId && !(PB.settings && PB.settings.warmOn === 'Off') && (!navigator.webdriver || PB.forceWarm)) {
         const me = (o.rosters[0] || []).find(d => d.id === o.userId);
         if (me) { const real = o; this.start({ teams: o.teams, rosters: [[me].concat((o.rosters[0] || []).filter(d => d.id !== o.userId).slice(0, 4)), []], userId: o.userId, drill: 'free', warm: 60, qlen: 1, level: o.level, floor: o.floor || o.teams[0], homeKit: o.homeKit, _warm: true,
           onEnd: r => { real._warm = true; real.warmed = !!(r && r.drill && r.drill.made >= 5); this.start(real); } }); return; }
@@ -4189,7 +4255,7 @@
         setTimeout(() => toast(`First to ${G.target}${G.by2 ? ', win by 2' : ''}`, 'call'), 400);
       }
       /* the opening: a sweep over the arena with the matchup on screen; a tap skips it */
-      else if (!o.drill && !o.net && !o.enterAt && !(o.stints && o.stints[0][0] > 0) && !o.scenario && !(PB.settings && PB.settings.introOn === 'Off')) { const openIntro = () => {
+      else if (!o.drill && !o.net && !o.enterAt && !o.resume && !(o.stints && o.stints[0][0] > 0) && !o.scenario && !(PB.settings && PB.settings.introOn === 'Off')) { const openIntro = () => {
         G.tipT = 8.4; R.setIntro(8.0, G.user);
         const iv = $('#intro');
         iv.innerHTML = `${o.stage ? `<strong class="stg">${o.stage.title}</strong><small class="stgs">${o.stage.sub || ''}</small>` : o.story ? `<strong class="stg">${o.story.title}</strong><small class="stgs">${o.story.sub || ''}</small>` : ''}<div><i style="background:${o.teams[0].c1}"></i><b>${o.teams[0].city}</b><span>${o.teams[0].name}</span></div><em>vs</em><div><i style="background:${o.teams[1].c1}"></i><b>${o.teams[1].city}</b><span>${o.teams[1].name}</span></div><p>${(o.floor || o.teams[0]).city} · ${o.playoff ? 'Playoffs' : 'Tip-off'}</p>`;
@@ -4295,7 +4361,7 @@
       if (!o.stints && o.enterAt) opts.stints = o.stints = [[o.enterAt, 1]];
       if (o.stints && G.user && !o.drill && !o.scenario) {
         G.stint = 0;
-        if (o.stints[0][0] > 0) {
+        if (o.stints[0][0] > 0 && !o.resume) {
           skipTime(o.stints[0][0] * G.qlen * 60 * 4, false); G.tipWinner = 0;
           checkIn(true);
           feed(`You start on the bench · ${clockTxt()}`);
@@ -4311,6 +4377,8 @@
         setTimeout(() => toast(sc.title || 'Go', 'call'), 300);
         if (PB.booth) { const L = PB.booth.load(); if (L) L.then(() => setTimeout(() => B('daily_intro', { prio: 3 }), 600)); }
       }
+      if (o.resume && !o.drill) midApply(o.resume);
+      G.saveT = 0;
       this.active = true;
       last = performance.now();
       cancelAnimationFrame(raf);

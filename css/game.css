@@ -1359,3 +1359,7 @@ button.arow:active{background:rgba(255,255,255,.05)}.arow.sure b{color:#ff8a96}
 .card.chap button{width:100%;margin:8px 0 0}
 .card.chap h3,.card.chap .kick{color:var(--ink)}
 .card.chap button.ghost,.card.story button.ghost{color:#fff;border-color:rgba(255,255,255,.22)}
+/* a game saved in the middle, on the title */
+.resume { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; }
+.resume .mode { width: 100%; }
+.resume .ghost.sm { align-self: center; opacity: .7; }

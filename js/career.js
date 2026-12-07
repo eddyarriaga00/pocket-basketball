@@ -219,10 +219,10 @@
     show(`<div class="title splash v2" style="--tc:${t ? t.c1 : '#333'}">${topBar()}${LOGO}
       <div class="spacer"></div>
       <div class="pchip">${face ? `<img alt="" src="${face}">` : ''}<div><b>${esc(PB.full(C.me))}</b><span>${t ? esc(t.city + ' ' + t.name) : 'Pre-draft'} · ${esc(C.me.pos)} · Season ${C.year}</span></div><em>${C.me.ovr}<small>OVR</small></em></div>
-      <button class="big tstart" id="start"><span>Tap to start</span></button>
+      ${resumeCard()}<button class="big tstart" id="start"><span>Tap to start</span></button>
       ${iconLinks([['sw', MIC.list, 'Players'], ['set', MIC.target, 'Settings'], ['about', MIC.day, 'News'], ['chat', MIC.chat, 'Chat']])}
       ${ticker()}</div>`);
-    whatsNew(); wireTop(splash);
+    whatsNew(); wireTop(splash); wireResume(splash);
     $('#about').onclick = about; $('#chat').onclick = () => { PB.R.showcase(null); if (PB.online) PB.online.open(); };
     title3d(C.me, t);
     $('#start').onclick = () => { PB.R.showcase(null); scr().classList.remove('over3d'); park(); };
@@ -270,7 +270,7 @@
     const live = C && C.me;
     show(`<div class="title v2">${topBar()}
       ${LOGO}<p class="ltag">Your career, from draft night to the Hall of Fame.</p>
-      ${live ? `<button class="mode pri" id="cont">${(() => { try { const f = !PB.noGL && PB.R.modelReady && PB.R.modelReady() ? portrait() : null; return f ? `<img class="cface" alt="" src="${f}">` : MIC.career; } catch (e) { return MIC.career; } })()}<span><b>My Career</b><small>Continue as ${esc(PB.full(C.me))}${C.team ? ' · ' + esc(PB.team(C.team).name) : ' · pre-draft'} · Season ${C.year}</small></span><em>›</em></button>` : ''}
+      ${resumeCard()}${live ? `<button class="mode pri" id="cont">${(() => { try { const f = !PB.noGL && PB.R.modelReady && PB.R.modelReady() ? portrait() : null; return f ? `<img class="cface" alt="" src="${f}">` : MIC.career; } catch (e) { return MIC.career; } })()}<span><b>My Career</b><small>Continue as ${esc(PB.full(C.me))}${C.team ? ' · ' + esc(PB.team(C.team).name) : ' · pre-draft'} · Season ${C.year}</small></span><em>›</em></button>` : ''}
       ${list.length ? `<button class="mode ${live ? '' : 'pri'}" id="careers">${MIC.list}<span><b>My Player</b><small>${list.length} player${list.length > 1 ? 's' : ''} on this device · switch, or build another</small></span><em>›</em></button>` : `<button class="mode pri" id="newc">${MIC.career}<span><b>My Career</b><small>Build your My Player and take him from draft night to the Hall of Fame.</small></span><em>›</em></button>`}
       <div class="modes art">
         <button class="tile art" id="qg" data-art="0" style="--i:0"><b>Quick game<small>one game</small></b></button>
@@ -283,7 +283,7 @@
       ${iconLinks([['h2h', MIC.vs, 'Head to head'], ['chat', MIC.chat, 'Chat'], ['prof', MIC.career, 'Profile'], ['about', MIC.day, 'News'], ['how', MIC.target, 'How to play'], ['set', MIC.list, 'Settings'],
         ['hall', MIC.clock, 'Records'], ['achv', MIC.cup, load('pbb.ach') ? `Awards <small>${Object.keys(load('pbb.ach')).length}/${ACH.length}</small>` : 'Awards']])}
       ${ticker()}</div>`);
-    whatsNew(); artTiles(); wireTop(title);
+    whatsNew(); artTiles(); wireTop(title); wireResume(classicTitle);
     if (live) $('#cont').onclick = () => { tab = 'home'; hub(); };
     title3d(live ? C.me : null, live && C.team ? PB.team(C.team) : null);
     if ($('#newc')) $('#newc').onclick = () => { setCur(''); C = null; create(); };
@@ -305,7 +305,7 @@
   /* What's new, as snapshots: each update a short card (a name, a date, a few one-line changes tagged new, look, feel
      or fix) from updates.json, newest first. The sheet on the title shows the newest one once; the News page shows
      them all, with the long changelog folded away under them. */
-  const NEW_V = '2026-12-06d';
+  const NEW_V = '2026-12-06e';
   const TAGN = { new: 'New', look: 'Look', feel: 'Feel', fix: 'Fix' };
   let snapsP = null;
   const snaps = () => snapsP || (snapsP = fetch('updates.json').then(r => r.ok ? r.json() : Promise.reject()).then(a => Array.isArray(a) ? a : []).catch(() => { snapsP = null; return []; }));
@@ -890,7 +890,8 @@
     if (id === 'court') { proAm(); return; }
     if (id === 'gym') { practice(() => park()); return; }
     if (id === 'closet') { tab = 'player'; hub(); setTimeout(() => { const e = scr().querySelector('.lookh') || scr().querySelector('[data-look]'); if (e) e.scrollIntoView({ block: 'start' }); }, 60); return; }
-    if (id === 'next') { if (nextLive()) { C.goals = C.goals || makeGoals(); playGame(); } else { tab = 'home'; hub(); } return; }
+    if (id === 'resume') { resumeGo(); return; }
+    if (id === 'next') { if (nextLive()) { C.goals = C.goals || makeGoals(); playGame(midMine()); } else { tab = 'home'; hub(); } return; }
     if (id.startsWith('hub:')) { tab = id.slice(4); hub(); return; }
     const pages = { quick, season: () => PB.Season.start(), blacktop: () => blacktop(), classics, daily, h2h: () => headToHead(), acct: () => PB.account ? PB.account.open(park) : park(), players: myPlayers, ach: achievements, hall: recordBook,
       how, settings, chat: () => { if (PB.online) PB.online.open(); else park(); } };
@@ -954,7 +955,8 @@
       <div class="pmstats"><div><b>${rk.name}</b><span>Rank</span></div><div><b>${fmtFans(C.fans)}</b><span>Followers</span></div><div><b>${me.sp}</b><span>Skill pts</span></div><div><b>${P.w}-${P.l}</b><span>Park</span></div></div>
       ${netOk() ? `<div class="pmnet${NET.on ? ' on' : ''}"><i></i><div><b>${NET.on ? (NET.room === 'PUBLIC' ? 'Online · public park' : NET.room === myRoom() ? 'Online · your park' : 'Online · park ' + esc(NET.room)) : NET.joining ? 'Going online…' : 'Offline'}</b><span>${NET.on ? `${Object.keys(NET.people).length} other${Object.keys(NET.people).length === 1 ? '' : 's'} here` : 'just you and the regulars'}</span></div>
         <button class="pmnb" id="pmnetx">${NET.on ? 'Park & friends' : 'Options'}</button><button class="tog${S.parkOnline !== 'Off' ? ' on' : ''}" id="pmnet" role="switch" aria-checked="${S.parkOnline !== 'Off'}" aria-label="Online in the park"><i></i></button></div>` : ''}
-      ${nx ? `<button class="big" data-go="next">Play next game<small>${esc(nx.label)} · vs ${esc(PB.team(nx.opp).name)}</small></button>` : `<button class="big" data-go="career">My Career<small>${esc(careerLine())}</small></button>`}
+      ${(rs => rs && rs.save && rs.names ? `<button class="big" data-go="resume">Resume your game<small>${midLine(rs)}</small></button>` : '')(midGet())}
+      ${nx ? `<button class="${midGet() ? 'ghost' : 'big'}" data-go="next">Play next game<small>${esc(nx.label)} · vs ${esc(PB.team(nx.opp).name)}</small></button>` : `<button class="big" data-go="career">My Career<small>${esc(careerLine())}</small></button>`}
       ${(w => w.length ? `<h4>Waiting in My Career</h4><div class="pmwait">${w.map(t => `<button class="pmc" data-go="hub:home"><i>●</i>${esc(t)}</button>`).join('')}</div>` : '')(waiting())}
       ${todayCard()}
       ${C.phase === 'combine' ? '' : `<h4>My Career</h4>
@@ -1335,8 +1337,15 @@
       const team = slot === 'team', watch = slot === 'watch'; if (!team && !watch) { const n = youName(); ra[slot].first = n[0]; ra[slot].last = n[1]; }
       scr().hidden = true;
       PB.Game.start({ teams: [a, b], rosters: [ra, rb], bench: [fa.slice(5, 9), fb.slice(5, 9)], userId: watch ? null : ra[team ? 0 : slot].id, switching: team, watch, qlen: S.qlen, level: S.level,
-        strength: [PB.teamOvr(fa), PB.teamOvr(fb)], onEnd: r => result(r, null) });
+        strength: [PB.teamOvr(fa), PB.teamOvr(fb)], onEnd: r => result(r, null), save: { kind: 'quick', set: { a: a.id, b: b.id, fa, fb, uid: watch ? null : ra[team ? 0 : slot].id, team, watch, qlen: S.qlen, level: S.level } } });
     };
+  }
+  /* a quick game saved in the middle: the same two teams and the same made-up rosters, picked up where it was */
+  function quickResume(rs) {
+    const q = rs.save.set, a = PB.team(q.a), b = PB.team(q.b);
+    scr().hidden = true;
+    PB.Game.start({ teams: [a, b], rosters: [q.fa.slice(0, 5), q.fb.slice(0, 5)], bench: [q.fa.slice(5, 9), q.fb.slice(5, 9)], userId: q.uid, switching: q.team, watch: q.watch, qlen: q.qlen, level: q.level,
+      strength: [PB.teamOvr(q.fa), PB.teamOvr(q.fb)], onEnd: r => result(r, null), save: rs.save, resume: rs });
   }
 
   /* ---------- new career ---------- */
@@ -2001,7 +2010,7 @@
         ${(() => { const out = (id, who) => C.rosters[id].filter(p => p.out > 0 && p.ovr >= 72).sort((a, b) => b.ovr - a.ovr).slice(0, 2).map(p => `${esc(p.last)} (${p.ovr})`).join(', '); const a = out(nx.opp), b = out(C.team);
           return a || b ? `<p class="fine">Injured: ${[a && `${esc(PB.team(nx.opp).name)} without ${a}`, b && `you are without ${b}`].filter(Boolean).join(' · ')}</p>` : ''; })()}
         ${(C.goals = C.goals || makeGoals()) && `<div class="goals"><b>Your goals</b>${C.goals.map(g => `<span>${esc(g.text)}</span>`).join('')}<em>+2 skill points each</em></div>`}
-        <button class="big" id="play">Play game</button><button class="ghost" id="sim">Sim game</button>
+        ${(rsm => rsm ? `<button class="big" id="play">Resume game<small>${midLine(rsm)}</small></button><button class="ghost sm" id="refresh">Start this game over</button>` : '<button class="big" id="play">Play game</button>')(midMine())}<button class="ghost" id="sim">Sim game</button>
         ${C.phase === 'regular' ? '<div class="row2"><button class="ghost sm" id="sim5">Sim 5 games</button><button class="ghost sm" id="simall">Sim to the playoffs</button></div>' : ''}
         ${C.practiced !== C.gi + (C.phase === 'playoffs' ? 1000 : 0) ? '<button class="ghost sm" id="practice">Team practice first: spot-up drill, up to +5 skill points</button>' : ''}</div>`;
       } else if (C.phase === 'playoffs' && !C.po.champ && alive()) {
@@ -2145,7 +2154,8 @@
     scr().querySelectorAll('.ros[data-pid]').forEach(r => r.onclick = () => { const p = r.dataset.pid === 'me' ? C.me : myRoster().find(x => x.id === r.dataset.pid); if (p) rosterCard(p, PB.team(C.team)); });
     fillHeads();
     $('#menu').onclick = title;
-    if ($('#play')) $('#play').onclick = playGame;
+    if ($('#play')) $('#play').onclick = () => playGame(midMine());
+    if ($('#refresh')) $('#refresh').onclick = () => { if (!confirm('Start this game over from the tip? The saved one is thrown away.')) return; midDrop(); playGame(); };
     if ($('#sim')) $('#sim').onclick = simGame;
     if ($('#contest')) $('#contest').onclick = () => {
       scr().hidden = true;
@@ -3138,8 +3148,44 @@
     if (g.k === 'tov') return (line.tov || 0) <= g.n;
     return (line[g.k] || 0) >= g.n;
   }
-  function playGame() {
+  /* ---------- a game saved in the middle ----------
+     The game writes itself down as it goes (and when the phone puts the app away). Its tag is the night on the
+     schedule it belongs to: if that night has been played or simmed since, the save is old and is let go. */
+  const midTag = () => { const nx = nextGame(), sr = C.phase === 'playoffs' && mySeries(); return [C.year, C.phase, C.gi, sr ? `${sr.a}${sr.b}${sr.wa}-${sr.wb}` : '', nx ? nx.opp : ''].join(':'); };
+  const midGet = () => (PB.Game && PB.Game.saved ? PB.Game.saved() : null);
+  const midDrop = () => { if (PB.Game && PB.Game.dropSave) PB.Game.dropSave(); };
+  /* this career's saved night, if it is still the next one up */
+  function midMine() { const rs = midGet(); if (!rs || !rs.save || rs.save.kind !== 'career' || !C || rs.save.cid !== curId()) return null;
+    if (!nextGame() || rs.save.tag !== midTag()) { midDrop(); return null; } return rs; }
+  const midClock = rs => `${rs.q > 4 ? (rs.q > 5 ? `${rs.q - 4}OT` : 'OT') : ['', '1st', '2nd', '3rd', '4th'][rs.q]} ${Math.floor(rs.clock / 60)}:${String(Math.floor(rs.clock % 60)).padStart(2, '0')}`;
+  const midAgo = rs => { const m = Math.round((Date.now() - rs.at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const midLine = rs => `${esc(rs.names[0])} ${rs.score[0]} – ${rs.score[1]} ${esc(rs.names[1])} · ${midClock(rs)} · saved ${midAgo(rs)}`;
+  /* the title's card for it: any mode */
+  function resumeCard() {
+    const rs = midGet(); if (!rs || !rs.save || !rs.names) return '';
+    const what = rs.save.kind === 'career' ? 'My Career game' : rs.save.kind === 'season' ? 'Season game' : 'Quick game';
+    return `<div class="resume"><button class="mode pri" id="resume">${MIC.vs}<span><b>Resume your game</b><small>${what} · ${midLine(rs)}</small></span><em>›</em></button><button class="ghost sm" id="resdrop">Throw it away</button></div>`;
+  }
+  function wireResume(back) {
+    if ($('#resume')) $('#resume').onclick = () => { if (PB.R.showcase) PB.R.showcase(null); resumeGo(); };
+    if ($('#resdrop')) $('#resdrop').onclick = () => { if (!confirm('Throw away the saved game? It will not count.')) return; midDrop(); back(); };
+  }
+  function resumeGo() {
+    const rs = midGet(); if (!rs || !rs.save) return;
+    const k = rs.save.kind;
+    if (k === 'quick') { quickResume(rs); return; }
+    if (k === 'season') { if (PB.Season && PB.Season.resume) PB.Season.resume(rs); return; }
+    if (k === 'career') {
+      if (rs.save.cid && rs.save.cid !== curId() && slots().some(x => x.id === rs.save.cid)) setCur(rs.save.cid);
+      C = openCur(); tab = 'home';
+      const mine = C && midMine();
+      if (!mine) { alert('That game is not next on the schedule any more, so the save was let go.'); hub(); return; }
+      playGame(mine);
+    }
+  }
+  function playGame(rs) {
     const nx = nextGame(); if (!nx) return;
+    if (!(rs && rs.v === 1)) rs = null;
     const g = nx.g, t = PB.team(C.team), o = PB.team(g.opp);
     scr().hidden = true;
     C.me.badges = C.me.badges || {};
@@ -3154,7 +3200,7 @@
     PB.Game.start({ teams: [t, o], rosters: [mine5, opp5], bench: [benchOf(C.team, mine5), benchOf(o.id, opp5)], userId: 'me', qlen: S.qlen, level: S.level,
       floor: bigNight ? Object.assign({}, g.home || g.neutral ? t : o, { cup: !!g.cup, stage: bigNight.kind, stageText: bigNight.title }) : g.cup ? Object.assign({}, g.home || g.neutral ? t : o, { cup: true }) : g.home ? t : o, stage: bigNight || (g.cup ? { title: g.cup === 'group' ? 'Cup night' : CUP_ROUNDS[g.cup], sub: g.cup === 'group' && C.cup ? 'Group ' + C.cup.groups[C.cup.mine].name : 'Win or go home' } : null),
       strength: [strength(C.team), strength(o.id)], playoff: !!g.po || (!!g.cup && g.cup !== 'group'), clinch: (() => { if (g.cup === 'F') return [true, true]; const sr = g.po && mySeries(); if (!sr || sr.conf !== 'Finals') return null; const m = sr.a === C.team ? sr.wa : sr.wb, th = sr.a === C.team ? sr.wb : sr.wa; return [m + 1 > sr.bo / 2, th + 1 > sr.bo / 2]; })(), onEnd: r => result(r, g),
-      stints: stintsFor(role()), hot: hotZones(), tired: !!g.b2b, callIntro: introCall(g), story: tale, prime: !!g.prime, chem: partner() ? { id: C.chem.id, v: C.chem.v } : null, walkout: true, career: true, rivalH2H: C.rival && g.opp === C.rival.team ? (C.rival.h2h || [0, 0]) : null, homeKit: g.home ? C.homeKit : null, goals: C.goals, highs: C.highs, rivalId: C.rival && g.opp === C.rival.team ? C.rival.id : null });
+      stints: stintsFor(role()), hot: hotZones(), tired: !!g.b2b, callIntro: introCall(g), story: tale, prime: !!g.prime, chem: partner() ? { id: C.chem.id, v: C.chem.v } : null, walkout: true, career: true, rivalH2H: C.rival && g.opp === C.rival.team ? (C.rival.h2h || [0, 0]) : null, homeKit: g.home ? C.homeKit : null, goals: C.goals, highs: C.highs, rivalId: C.rival && g.opp === C.rival.team ? C.rival.id : null, save: { kind: 'career', cid: curId(), tag: midTag() }, resume: rs || undefined });
   }
   /* several games at once: it stops for All-Star weekend and the playoffs; a word from the coach, life and offers
      wait on the hub. The run shows as a list. */

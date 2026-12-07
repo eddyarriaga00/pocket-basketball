@@ -92,7 +92,7 @@
     if (Z.champ && Z.champ === Z.team && !Z.cf && PB.confetti) { Z.cf = 1; PB.confetti([PB.team(Z.team).c1, PB.team(Z.team).c2], 7); }
     if (Z.champ) card = `<div class="next"><p class="kick">Champions</p><h3>The ${esc(PB.team(Z.champ).city)} ${esc(PB.team(Z.champ).name)}</h3><p>${Z.champ === Z.team ? 'You did it. A title.' : 'Not this year.'}</p><button class="big" id="next">Next season<small>same team, a year older, a new rookie class</small></button><button class="ghost" id="again">Start over with a new team</button></div>`;
     else if (nx) { const o = PB.team(nx.opp); card = `<div class="next"><p class="kick">${nx.label}</p><div class="vs"><div>${badge(t)}<b>${esc(t.name)}</b><span>${st.w}-${st.l} · ${strength(Z.team)}</span></div><em>vs</em><div>${badge(o)}<b>${esc(o.name)}</b><span>${Z.st[o.id].w}-${Z.st[o.id].l} · ${strength(o.id)}</span></div></div>
-      <button class="big" id="play">Play game</button><button class="ghost" id="sim">Sim game</button></div>`; }
+      ${midMine(nx) ? `<button class="big" id="play">Resume game<small>${esc(saved().names[0])} ${saved().score[0]} – ${saved().score[1]} ${esc(saved().names[1])} · Q${Math.min(saved().q, 4)}${saved().q > 4 ? ' OT' : ''}</small></button>` : '<button class="big" id="play">Play game</button>'}<button class="ghost" id="sim">Sim game</button></div>`; }
     else card = `<div class="next"><p class="kick">Playoffs</p><p>${Z.po ? 'You are out. The playoffs go on.' : 'The regular season is over.'}</p><button class="big" id="po">${Z.po ? 'Sim the rest' : 'To the playoffs'}</button></div>`;
     show(`<div class="hub" style="--c1:${t.c1};--c2:${t.c2}"><div class="hubtop"><div class="me">${badge(t)}<div><b>${esc(t.city)} ${esc(t.name)}</b><span>Season ${Z.year || 1} · ${st.w}-${st.l}${(Z.titles || []).length ? ` · ${Z.titles.length} title${Z.titles.length > 1 ? 's' : ''}` : ''}</span></div></div><button class="ic" id="menu" aria-label="Menu">⌂</button></div>
       ${card}
@@ -119,7 +119,7 @@
     document.querySelectorAll('#screen [data-two]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.two, l = [...twoIds()];
       if (l.includes(id)) Z.two = l.filter(x => x !== id); else if (l.length < 2) { Z.two = l.concat(id); if (Z.line && Z.line.includes(id)) Z.line = null; }
       save(); const y = $('#screen').scrollTop; hub(); $('#screen').scrollTop = y; });
-    if ($('#play')) $('#play').onclick = () => play(nx);
+    if ($('#play')) $('#play').onclick = () => play(nx, midMine(nx));
     if ($('#sim')) $('#sim').onclick = () => { const w = PB.rand() < winP(Z.team, nx.opp, nx.home); result(nx, w, null); };
     if ($('#po')) $('#po').onclick = () => { if (!Z.po) startPO(); else { while (!Z.champ) simRound(); } save(); hub(); };
     if ($('#again')) $('#again').onclick = () => { if (confirm('Leave this team and start over?')) { localStorage.removeItem(KEY); pick(); } };
@@ -159,13 +159,22 @@
       setTimeout(step, 0); };
     step();
   }
-  function play(nx) {
+  /* a season game saved in the middle belongs to one night of the schedule: the season, the game, the series */
+  const tag = nx => [Z.year || 1, Z.gi, Z.po ? Z.po.r : -1, nx.m ? `${nx.m.a}${nx.m.b}${nx.m.wa || 0}-${nx.m.wb || 0}` : '', nx.opp].join(':');
+  const saved = () => { const rs = PB.Game && PB.Game.saved ? PB.Game.saved() : null; return rs && rs.save && rs.save.kind === 'season' ? rs : null; };
+  function midMine(nx) { const rs = saved(); if (!rs || !Z || !nx) return null; if (rs.save.tag !== tag(nx)) { PB.Game.dropSave(); return null; } return rs; }
+  function resume(rs) {
+    Z = load(); const nx = Z && Z.team && nextGame();
+    if (!nx || !midMine(nx)) { alert('That game is not next on the schedule any more, so the save was let go.'); if (Z && Z.team) hub(); else pick(); return; }
+    play(nx, rs);
+  }
+  function play(nx, rs) {
     const t = PB.team(Z.team), o = PB.team(nx.opp), me = five(Z.team);
     $('#screen').hidden = true;
     const of5 = five(o.id), rest = (id, f) => active(id).filter(p => !f.includes(p)).sort((a, b) => b.ovr - a.ovr).slice(0, 4);
     PB.Game.start({ teams: [t, o], rosters: [me, of5], bench: [rest(Z.team, me), rest(o.id, of5)], userId: me[0].id, switching: true, qlen: S().qlen, level: S().level,
       floor: nx.home ? t : o, strength: [strength(t.id), strength(o.id)], playoff: !!nx.m,
-      onEnd: r => result(nx, r.score[0] > r.score[1], r) });
+      onEnd: r => result(nx, r.score[0] > r.score[1], r), save: { kind: 'season', tag: tag(nx) }, resume: rs || undefined });
   }
   function result(nx, win, r) {
     const sc = 1, q = (S().qlen || 3) / 12;   // lines as they were played; a simulated game is played at the same quarter length
@@ -313,5 +322,5 @@
     const b = L.sort((a, c) => by(c) - by(a))[0];
     Z.mvp = { title: won ? 'Finals MVP' : 'Team MVP', name: b.name, line: `${(b.pts / b.gp).toFixed(1)} pts, ${((b.reb || 0) / b.gp).toFixed(1)} reb, ${((b.ast || 0) / b.gp).toFixed(1)} ast` };
   }
-  PB.Season = { start, _trade: { worth, verdict: (o, g, t) => verdict(o, g, t), askFor: (o, t) => askFor(o, t), Z: () => Z } };
+  PB.Season = { start, resume, _trade: { worth, verdict: (o, g, t) => verdict(o, g, t), askFor: (o, t) => askFor(o, t), Z: () => Z } };
 })();
