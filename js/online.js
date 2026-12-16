@@ -134,6 +134,12 @@
         let app = F.apps.find(a => a.name === 'pb');
         const first = !app;
         if (first) app = F.initializeApp(config(), 'pb');
+        if (location.origin === 'https://eddyarriaga00.github.io') {
+            await Promise.race([
+              import('./attest.js').then(m => m.attest(app)).catch(() => console.warn('App Check module unavailable')),
+              new Promise(done => setTimeout(done, 3500))
+            ]);
+          }
         const auth = app.auth();
         db = app.database();
         if (first && e) {

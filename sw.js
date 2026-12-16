@@ -3,7 +3,7 @@
 const CACHE = 'pocketbasketball-v30';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pocketbasketball-v') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 const OURS = u => u.origin === self.location.origin || /^(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
 self.addEventListener('fetch', e => {

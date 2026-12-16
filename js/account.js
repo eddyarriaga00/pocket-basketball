@@ -38,6 +38,12 @@
         const cfg = PB.online && PB.online.config(); if (!cfg) { const e = new Error('off'); e.code = 'off'; throw e; }
         await PB.online.libs('fb');
         app = F().apps.find(a => a.name === 'pb'); const first = !app; if (first) app = F().initializeApp(cfg, 'pb');
+        if (location.origin === 'https://eddyarriaga00.github.io') {
+            await Promise.race([
+              import('./attest.js').then(m => m.attest(app)).catch(() => console.warn('App Check module unavailable')),
+              new Promise(done => setTimeout(done, 3500))
+            ]);
+          }
         auth = app.auth(); db = app.database();
         const em = PB.online.emu && PB.online.emu(); if (first && em) { auth.useEmulator(em.auth, { disableWarnings: true }); db.useEmulator(em.host, em.port); }
         const u = await new Promise(r => { const off = auth.onAuthStateChanged(x => { off(); r(x); }); });
