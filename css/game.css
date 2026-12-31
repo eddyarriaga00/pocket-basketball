@@ -1363,3 +1363,10 @@ button.arow:active{background:rgba(255,255,255,.05)}.arow.sure b{color:#ff8a96}
 .resume { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; }
 .resume .mode { width: 100%; }
 .resume .ghost.sm { align-self: center; opacity: .7; }
+
+/* Use the full court width on wider portrait phones, including an unfolded Duo. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:720px) {
+  #app{width:100%}
+}
+.duo-cover #hud{right:max(72px,env(safe-area-inset-right,0px))}
+.duo-cover #screen{top:max(0px,calc(72px - env(safe-area-inset-top,0px)))}

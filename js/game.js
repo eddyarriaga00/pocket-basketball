@@ -3985,14 +3985,13 @@
       if (sid !== null) return;
       sid = e.pointerId; zone.setPointerCapture(sid);
       const r = zone.getBoundingClientRect();
-      ox = e.clientX - r.left; oy = e.clientY - r.top;
-      base.style.left = ox + 'px'; base.style.top = oy + 'px'; base.classList.add('on');
+      ox = e.clientX; oy = e.clientY;
+      base.style.left = (ox - r.left) + 'px'; base.style.top = (oy - r.top) + 'px'; base.classList.add('on');
       knob.style.transform = 'translate(-50%,-50%)';
     });
     zone.addEventListener('pointermove', e => {
       if (e.pointerId !== sid) return;
-      const r = zone.getBoundingClientRect();
-      let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy;
+      let dx = e.clientX - ox, dy = e.clientY - oy;
       const L = hyp(dx, dy), M = 52;
       if (L > M) { dx *= M / L; dy *= M / L; }
       input.sx = dx / M; input.sy = dy / M;

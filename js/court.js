@@ -1367,6 +1367,7 @@
 
   /* turn a bone so the segment from it to `tip` points along `dir` (world), by `w` of the way */
   const _a = V3(), _b = V3(), _q = Q4(), _qw = Q4(), _qp = Q4();
+  const _worldOrigin = V3(), _worldScale = V3();
   function abduct(m, face, k) {
     if (!TPL.simpleGeo || PB.mannequin) return;
     _ax.set(Math.sin(face), 0, Math.cos(face));
@@ -1376,9 +1377,11 @@
     bone.getWorldPosition(_a); tip.getWorldPosition(_b);
     _b.sub(_a).normalize();
     _q.setFromUnitVectors(_b, dir);
-    bone.getWorldQuaternion(_qw);
+    // Both position reads above refreshed the world transforms, including the parent.
+    bone.matrixWorld.decompose(_worldOrigin, _qw, _worldScale);
     _q.multiply(_qw);                                  // the world rotation it should have
-    bone.parent.getWorldQuaternion(_qp).invert().multiply(_q);
+    bone.parent.matrixWorld.decompose(_worldOrigin, _qp, _worldScale);
+    _qp.invert().multiply(_q);
     bone.quaternion.slerp(_qp, w);
   }
   const _d = V3();
@@ -1932,7 +1935,9 @@
       const W = size || 192, Hh = o.body ? Math.round(W * 1.6) : W;
       /* one off-screen renderer for every picture (a roster of ten would run out of WebGL contexts otherwise) */
       if (!R._pr) { const cv = document.createElement('canvas'); R._pr = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true, alpha: true }); R._pr.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3)); }   // pictures as sharp as the screen they're shown on
-      const rr = R._pr, cv = rr.domElement; rr.setSize(W, Hh, false); rr.setClearColor(0x000000, 0);
+      const rr = R._pr, cv = rr.domElement, ratio = rr.getPixelRatio();
+      if (cv.width !== Math.floor(W * ratio) || cv.height !== Math.floor(Hh * ratio)) rr.setSize(W, Hh, false);
+      rr.setClearColor(0x000000, 0);
       const sc = new T.Scene();
       sc.add(new T.HemisphereLight(0xffffff, 0x303034, 1.15)); const k = new T.DirectionalLight(0xffffff, 0.85); k.position.set(3, 6, o.back ? -8 : 8); sc.add(k);
       const rim = new T.DirectionalLight(0xffffff, 0.35); rim.position.set(-4, 3, o.back ? 6 : -6); sc.add(rim);
@@ -3088,10 +3093,7 @@
 
   R.swish = s => { for (const n of nets) if (n.s === s) n.swish = 1; };
   R.rimSnap = (s, k) => { for (const n of nets) if (n.s === s) n.snap = Math.max(n.snap, k || 1); };   // k: how hard (a dunk 1, a ball off the iron about half)
-  /* the picture is never made worse on its own: every game draws at the phone's full sharpness (all of its pixels,
-     up to 3x) with the outlines and the bench, however the frame rate goes. It used to step down (2x, 1.5x, the bench
-     off, 1.25x) when a game ran slow, and a hitchy start could leave a phone blurry for the whole session. The only way
-     down is Graphics: Low in the settings, which is the player's own choice. R.quality stays for the tests. */
+  // Resolution is fixed for a given viewport and graphics setting.
   const prCap = 3;
   R.quality = () => ({ level: 0, locked: true, base: 0 });
   R._qReset = () => { if (lite) { lite = false; for (const m of benchMesh) if (m.userData.pl) m.userData.pl.visible = true; } R.resize(); };   // each new game (R.build), and the tests
@@ -3111,11 +3113,17 @@
   R._scene = () => scene; R._cam = () => cam;   // for the test tools
   R.resize = () => {
     const el = renderer.domElement.parentElement;
-    if (!el.clientWidth) return;   // the game view is hidden (a menu is up): size it when it shows
+    if (!el.clientWidth || !el.clientHeight) return;   // the game view is hidden (a menu is up): size it when it shows
     W = el.clientWidth; H = el.clientHeight;
-    const low = PB.settings && PB.settings.gfx === 'Low';
-    DPR = Math.min(window.devicePixelRatio || 1, low ? 1 : prCap);
-    renderer.setPixelRatio(DPR); renderer.setSize(W, H, false);
+    const gfx = PB.settings && PB.settings.gfx;
+    const balanced = gfx === 'Balanced' && matchMedia('(pointer: coarse)').matches;
+    const cap = balanced ? Math.sqrt(1900000 / (W * H)) : prCap;
+    DPR = Math.min(window.devicePixelRatio || 1, gfx === 'Low' ? 1 : prCap, cap);
+    // Camera changes and resize observers can report the same viewport repeatedly.
+    const canvas = renderer.domElement;
+    if (renderer.getPixelRatio() !== DPR || canvas.width !== Math.floor(W * DPR) || canvas.height !== Math.floor(H * DPR)) {
+      renderer.setDrawingBufferSize(W, H, DPR);
+    }
     cam.aspect = W / H;
     /* a narrow portrait screen gets a wider lens so the court's width still fits */
     const tall = W / H < 0.6;
