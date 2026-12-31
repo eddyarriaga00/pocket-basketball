@@ -1497,7 +1497,7 @@
     btb: { F: [DR, [[0.15, -0.82, -0.55], [-0.65, -0.45, -0.6]], GD], O: [GD, [[0.2, -0.85, -0.45], [-0.35, -0.75, -0.55]], DR] },
     legs: { F: [DR, [[0.05, -0.95, 0.28], [-0.5, -0.82, 0.25]], GD], O: [GD, [[0.08, -0.95, 0.25], [-0.4, -0.9, 0.15]], DR] },
     hesi: { F: [DR, [[0.35, -0.7, 0.6], [0.2, -0.25, 0.95]], DR], O: [GD, [[0.55, -0.4, 0.72], [0.35, 0.05, 0.94]], GD] },
-    spin: { F: [DR, [[0.3, -0.75, 0.55], [-0.15, -0.4, 0.9]], DR], O: [GD, [[0.9, -0.15, 0.2], [0.85, 0.05, 0.3]], GD] },
+    spin: { F: [DR, [[0.28, -0.92, 0.12], [-0.1, 0.12, 0.95]], DR], O: [GD, [[0.55, -0.72, 0.42], [-0.22, 0.42, 0.83]], GD] },
   };
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   /* Planted feet. Each foot has a place on the floor; when the body has moved far enough from it the foot steps (never
@@ -1752,6 +1752,7 @@
     let pose = p.pose === 'lobPass' ? 'chestPass' : p.pose;
     if (pose === 'shoot' && !p.shoot) pose = 'follow';
     if (has && !p.shoot && (pose !== 'dribble' || p.inb)) pose = G.phase === 'ft' ? 'hold' : p.inb ? (p.inbW ? 'hold' : 'over') : 'dribble';   // (carried at the waist on the jog out to the line, overhead once he is there)
+    if (has && !p.shoot && p.holdPoseT > 0.12 && !p.inb) pose = 'hold';
     if (pose === 'chest') pose = 'thump';
     if (has && !p.shoot && !p.inb && p.y > 0.25 && p.pose !== 'hang') pose = 'contest';   // he came down with a rebound: the ball stays up in both hands until his feet are back on the floor
     const fk = has && !p.shoot && p.fakeT !== undefined && G.t - p.fakeT < 0.36 ? (G.t - p.fakeT) / 0.36 : -1;   // a pump fake: the ball shown, then pulled back
@@ -1769,9 +1770,15 @@
     /* setting a screen: planted, arms crossed in front of him, braced for the bump */
     if ((!pose || pose === 'ready') && !has && p.screen > 1.4 && p.y <= 0 && Math.hypot(p.vx, p.vz) < 4.5) pose = 'screen';
     if ((!pose || pose === 'guard' || pose === 'ready') && m.rb > 0.3 && !has) pose = 'box';
-    if (pose !== m.pose) { m.pose = pose; }
-    m.poseW = Math.min(1, (m.poseW || 0) + dt * (POSES[pose] ? 9 : -6));
-    if (!POSES[pose]) { m.poseW = Math.max(0, m.poseW - dt * 6); return; }
+    // Blend physical arm directions when entering a move or changing basketball poses.
+    // Use the last drawn frame so an immediate pass or shot can interrupt the transition.
+    const action = pose === 'dribble' && ms < 1 ? mv.t0 : pose;
+    if (action !== m.armAction) {
+      m.armFrom = POSES[pose] ? m.lastArms : null; m.armBlend = 0; m.armAction = action;
+    }
+    m.pose = pose;
+    m.poseW = PB.clamp(m.poseW + dt * (POSES[pose] ? 9 : -10), 0, 1);
+    if (!POSES[pose] && (!m.lastArms || m.poseW === 0)) { m.lastArms = null; return; }
     let kk = 0;
     const dsf = (ds => ds === 'low' ? 1.25 : ds === 'high' ? 0.85 : 1)(p.d && p.d.look && p.d.look.drib);
     if (pose === 'dribble') kk = ((p.dph !== undefined ? p.dph : G.t * 7.4 * dsf) / Math.PI) % 1;   // the ball's own bounce (game.js), so hand and ball agree
@@ -1784,7 +1791,7 @@
     const hi = pose === 'shoot' && p.shoot && p.shoot.js === 'high' ? 0.14 : 0;   // a high release: the ball goes up above the head
     /* dirOf's x is to the player's right when the model's right hand sits on -x facing +z (TPL.sideR < 0); each pose
        gives x as outward for that arm, so the left arm mirrors it */
-    let P = POSES[pose](kk);
+    let P = POSES[pose] ? POSES[pose](kk) : m.lastArms;
     /* the off arm of a dribbler: loose at his side when nobody is on him, pumping a little at a run, and up as a bar
        across his body only when a defender crowds him (it used to be held out stiff all the time) */
     if (pose === 'dribble') { const pr = smooth(0.12, 0.6, p.prot || 0), rn = Math.min(1, p.runD || 0), sw = Math.sin(kk * Math.PI * 2);
@@ -1855,11 +1862,21 @@
     /* dribbling with the left hand: the arms trade jobs */
     /* the high hand goes to the side the ball is on */
     if (pose === 'guard' || pose === 'contest') { const bx = G.ball.x - p.x, bz = G.ball.z - p.z, side = bx * -Math.cos(p.face) + bz * Math.sin(p.face); if (Math.abs(side) > 0.35) m.gsw = side < 0; }
-    const sw = (pose === 'dribble' && p.dribHand < 0) || (m.lay && p.dribHand < 0 && (pose === 'shoot' || pose === 'follow')) || ((pose === 'guard' || pose === 'contest') && m.gsw), A = sw ? P[2] : P[0], Af = sw ? P[3] : P[1], Bu = sw ? P[0] : P[2], Bf = sw ? P[1] : P[3];
-    aim(m.R.up, m.R.fore, dirOf(p.face, A[0], A[1] + hi, A[2] - hi, s), w);
-    aim(m.R.fore, m.R.hand, dirOf(p.face, Af[0], Af[1] + hi, Af[2] - hi, s), w);
-    aim(m.L.up, m.L.fore, dirOf(p.face, Bu[0], Bu[1], Bu[2], -s), w);
-    aim(m.L.fore, m.L.hand, dirOf(p.face, Bf[0], Bf[1], Bf[2], -s), w);
+    const sw = (pose === 'dribble' && p.dribHand < 0) || (m.lay && p.dribHand < 0 && (pose === 'shoot' || pose === 'follow')) || ((pose === 'guard' || pose === 'contest') && m.gsw);
+    let arms = sw ? [P[2], P[3], P[0], P[1]] : P;
+    if (m.armFrom) {
+      m.armBlend = Math.min(1, m.armBlend + dt / 0.10);
+      const w = smooth(0, 1, m.armBlend);
+      arms = arms.map((v, i) => v.map((n, j) => m.armFrom[i][j] + (n - m.armFrom[i][j]) * w));
+      if (m.armBlend === 1) m.armFrom = null;
+    }
+    m.lastArms = arms;
+    const [A, Af, Bu, Bf] = arms;
+    const armFace = pose === 'dribble' ? m.root.rotation.y : p.face;
+    aim(m.R.up, m.R.fore, dirOf(armFace, A[0], A[1] + hi, A[2] - hi, s), w);
+    aim(m.R.fore, m.R.hand, dirOf(armFace, Af[0], Af[1] + hi, Af[2] - hi, s), w);
+    aim(m.L.up, m.L.fore, dirOf(armFace, Bu[0], Bu[1], Bu[2], -s), w);
+    aim(m.L.fore, m.L.hand, dirOf(armFace, Bf[0], Bf[1], Bf[2], -s), w);
     if (pose === 'dribble') {
       // Let the wrist give on the rise and flex through the push. On a crossover the
       // outgoing wrist finishes across the body while the receiving hand opens to the ball.
@@ -1867,7 +1884,7 @@
       const arm = side < 0 ? m.L : m.R;
       if (arm.fing) {
         const flex = crossing ? Math.cos(ms * Math.PI) : Math.cos(kk * 2 * Math.PI);
-        aim(arm.hand, arm.fing, dirOf(p.face, crossing ? -0.32 : 0.12,
+        aim(arm.hand, arm.fing, dirOf(armFace, crossing ? -0.32 : 0.12,
           -0.4 - 0.42 * flex, 0.85, side * s), w);
       }
     }
@@ -2755,13 +2772,22 @@
     }
     const b = G.ball;
     ballMesh.position.set(b.x, b.y, b.z);
+    // The simulation sampled the previous skeleton. Draw a carried ball against this frame's palm.
+    const carrier = b.state === 'held' && b.holder, move = carrier && carrier.mv;
+    if (move && !carrier.shoot && !carrier.inb && carrier.y <= 0.25 && (move.k === 'spin' || move.k === 'hesi')) {
+      const phase = (G.t - move.t0) / move.T;
+      if (phase >= 0 && phase < 1) {
+        const hands = R.hands(carrier);
+        if (hands) PB.carryDribble(ballMesh.position, carrier, move, phase, move.a < 0 ? hands.l : hands.r);
+      }
+    }
     /* the ball turns the way it travels: backspin on a shot and a pass, forward off the dribble or rolling loose, and
        it sits still in the hands of a man holding it */
     { const dx = b.x - (ballMesh.userData.px ?? b.x), dz = b.z - (ballMesh.userData.pz ?? b.z), sp = dt > 0 ? Math.hypot(dx, dz) / dt : 0; ballMesh.userData.px = b.x; ballMesh.userData.pz = b.z;
       ballMesh.rotation.order = 'YXZ'; if (sp > 2) ballMesh.rotation.y = Math.atan2(dx, dz);
       const h = b.holder, drib = b.state === 'held' && h && !h.shoot && !h.inb && G.phase !== 'ft' && h.pose !== 'hold' && !(h.fakeT !== undefined && G.t - h.fakeT < 0.4);
       ballMesh.rotation.x += dt * (b.state === 'shot' ? -9 : b.state === 'pass' ? (b.bounce ? 7 : -5) : b.state === 'held' ? (drib ? 6 : 0) : Math.min(14, 3 + sp * 0.5)); }
-    ballShadow.position.set(b.x, 0.03, b.z);
+    ballShadow.position.set(ballMesh.position.x, 0.03, ballMesh.position.z);
     /* the park regulars' own balls */
     { let n = 0;
       if (G.park || G.warm) for (const p of G.pl) if (p.pb) {

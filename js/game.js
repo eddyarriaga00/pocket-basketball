@@ -700,6 +700,7 @@
     if (G.half) { if (G.hadBall !== undefined && G.hadBall !== p.team && !G.checking && G.phase === 'live') { G.clr = p.team; if (p.isUser || (G.user && G.user.team === p.team)) toast('Take it back past the arc', 'call'); } G.hadBall = p.team; }
     if (G.inb) { G.inb.p.inb = false; G.inb = null; }
     b.state = 'held'; b.holder = p; p.hold = 0; p.think = 0.2 + rand() * 0.2; delete p.post;
+    p.holdPoseT = 0;
     p.dph = Math.PI / 2; b.bk = 0; b.pushCycle = null;
     p.dribX = p.x; p.dribZ = p.z; p.dribVX = p.dribVZ = p.brakeD = 0;
     b.lastTouch = p.team;
@@ -902,6 +903,7 @@
   function startShot(p, forUser, force) {
     if (p.shoot || G.ball.holder !== p) return;
     if (p.y > 0.05) return;   // still coming down with a rebound: a shot from here was a second jump off thin air
+    p.holdPoseT = 0;
     /* in the park a shot goes up square to the nearest basket, whichever way he was walking or looking when he let it go */
     if (G.park) { p.face = Math.atan2(0 - p.x, hoopZ(p.team) - p.z); }
     const d = distHoop(p.x, p.z, p.team);
@@ -2831,7 +2833,8 @@
   function startMv(p, k, a, b, side) {
     const ball = G.ball;
     p.mv = { k, t0: G.t, T: MV_T[k], a, b, side: side || 1, bn: false };
-    if (ball.holder === p && k !== 'spin' && k !== 'hesi') {
+    if (ball.holder === p) {
+      p.holdPoseT = 0;
       p.mv.pickup = { x: ball.x - p.x, y: ball.y, z: ball.z - p.z };
     }
   }
@@ -3314,6 +3317,17 @@
           p.st.fga++; if (p.shoot.three) p.st.tpa++; p.shoot = null; p.pose = ''; G.possN = (G.possN || 0) + 1;
           blockShot(o, p, { x: b.x, y: b.y, z: b.z }); return; }
       } }   // (a shot never falls through to the dribble below: the ball stays in the hands)
+      else if (H && p.holdPoseT > 0 && p.catchPoint && !p.inb && p.y <= 0.25) {
+        // Cushion the catch with both hands, then guide it to the first live dribble.
+        const t = (0.22 - p.holdPoseT) / 0.22;
+        const hand = p.dribHand < 0 ? H.l : H.r;
+        const release = clamp((t - 0.45) / 0.55, 0, 1), w = release * release * (3 - 2 * release);
+        b.x = (H.l.x + H.r.x) * 0.5 * (1 - w) + hand.x * w;
+        b.z = (H.l.z + H.r.z) * 0.5 * (1 - w) + hand.z * w;
+        b.y = ((H.l.y + H.r.y) * 0.5 + 0.2) * (1 - w) + (hand.y - 0.35) * w;
+        if (t < 0.45) PB.blendPickup(b, p, p.catchPoint, t / 0.45);
+        p.dph = Math.PI / 2; b.pushCycle = null; b.bk = 0;
+      }
       else if (H && ((G.phase === 'ft' && p.pose !== 'dribble') || p.inb || (p.fakeT !== undefined && G.t - p.fakeT < 0.36) || p.y > 0.25 /* in the air with it (a rebound): it stays in his hands until he lands */)) { b.pushCycle = null; b.x = (H.r.x + H.l.x) / 2; b.z = (H.r.z + H.l.z) / 2; b.y = (H.r.y + H.l.y) / 2 + 0.2; }
       else {
         const mv = p.mv, ms = mv && H ? (G.t - mv.t0) / mv.T : 2;
@@ -3322,7 +3336,8 @@
           p.dph = Math.PI / 2; b.bk = 0; b.pushCycle = null;
           const A = mv.a < 0 ? H.l : H.r;
           if (mv.k === 'spin' || mv.k === 'hesi') {   // palmed through the spin; held at the hip on the hesitation
-            b.x = A.x; b.z = A.z; b.y = Math.max(1.2, A.y - (mv.k === 'hesi' ? 0.15 : 0.3)); return;
+            PB.carryDribble(b, p, mv, ms, A);
+            return;
           }
           /* hand, floor, other hand: in front for a crossover, under you through the legs, behind the back */
           PB.crossBounce(b, p, mv, ms, H);
@@ -3344,8 +3359,8 @@
              dribble at a sprint), but not far out to the side and not behind him. What is over is squeezed in, and the
              squeeze is eased from frame to frame so the ball slides back to him and never jumps. */
           { const fx = Math.sin(p.face), fz = Math.cos(p.face), ex = b.x - p.x, ez = b.z - p.z, ah = ex * fx + ez * fz, sd = ex * fz - ez * fx;
-            const sl = 2.2, bl = -1.2, sd2 = Math.abs(sd) > sl ? Math.sign(sd) * (sl + (Math.abs(sd) - sl) * 0.12) : sd, ah2 = ah < bl ? bl + (ah - bl) * 0.2 : ah;
-            const wx = (ah2 - ah) * fx + (sd2 - sd) * fz, wz = (ah2 - ah) * fz - (sd2 - sd) * fx, kk = Math.min(1, dt * 26);
+            const sl = 2.05, bl = -1.2, sd2 = Math.abs(sd) > sl ? Math.sign(sd) * (sl + (Math.abs(sd) - sl) * 0.12) : sd, ah2 = ah < bl ? bl + (ah - bl) * 0.2 : ah;
+            const wx = (ah2 - ah) * fx + (sd2 - sd) * fz, wz = (ah2 - ah) * fz - (sd2 - sd) * fx, kk = 1 - Math.exp(-48 * dt);
             p.bcx = (p.bcx || 0) + (wx - (p.bcx || 0)) * kk; p.bcz = (p.bcz || 0) + (wz - (p.bcz || 0)) * kk; b.x += p.bcx; b.z += p.bcz; }
           const dx = b.x - p.x, dz = b.z - p.z, d = hyp(dx, dz), R0 = 1.0;
           if (d < R0 && b.y < 4.7) { const fx = Math.sin(p.face), fz = Math.cos(p.face), sd = (p.dribHand || 1) >= 0 ? 1 : -1, w = (R0 - d) / R0;
@@ -3390,7 +3405,8 @@
         }
         else if (hyp(r.x - b.x, r.z - b.z) < 5) { r.oopJ = false; give(r); r.caughtT = G.t; r.caughtFrom = b.from;
           { const PP = playOf(r.team); if (PP && PP.kind === 'post' && (PP.def && PP.def.who !== undefined ? r === playWho(PP, r.team, r) : r.slot >= 3) && (!r.isUser || G.auto) && distHoop(r.x, r.z, r.team) < 17) r.post = 1.8 + rand(); }
-          r.pose = 'hold'; r.holdPoseT = 0.3; AU().play('catch', { x: r.x, vol: 0.7 }); }
+          r.pose = 'hold'; r.holdPoseT = 0.22;
+          r.catchPoint = { x: b.x - r.x, y: b.y, z: b.z - r.z }; AU().play('catch', { x: r.x, vol: 0.7 }); }
         else { b.state = 'loose'; b.vx = (b.ex - b.sx) / b.dur * 0.5; b.vz = (b.ez - b.sz) / b.dur * 0.5; b.vy = 0; b.lastTouch = b.from.team; G.reb = null; }
       }
       return;

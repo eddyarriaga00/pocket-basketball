@@ -32,7 +32,7 @@
       ball.pushCycle = cycle;
       ball.pushX = hand.x; ball.pushZ = hand.z;
       const flight = Math.PI * 0.5 / rate;
-      const lead = flight + 0.12 * p.runD;
+      const lead = flight + 0.08 * p.runD;
       ball.floorX = ball.pushX + p.dribVX * lead;
       ball.floorZ = ball.pushZ + p.dribVZ * lead;
     }
@@ -41,6 +41,18 @@
     const hx = down ? ball.pushX : hand.x, hz = down ? ball.pushZ : hand.z;
     ball.x = hx + (ball.floorX - hx) * reach;
     ball.z = hz + (ball.floorZ - hz) * reach;
+  };
+
+  // Ease from the actual pickup location while the player travels to the next hand position.
+  PB.blendPickup = (ball, player, from, t) => {
+    const w = 1 - t * t * (3 - 2 * t);
+    ball.x += (player.x + from.x - ball.x) * w;
+    ball.y += (Math.max(0.4, from.y) - ball.y) * w;
+    ball.z += (player.z + from.z - ball.z) * w;
+  };
+  PB.carryDribble = (ball, player, move, phase, hand) => {
+    ball.x = hand.x; ball.y = Math.max(1.2, hand.y - 0.35); ball.z = hand.z;
+    if (move.pickup && phase < 0.28) PB.blendPickup(ball, player, move.pickup, phase / 0.28);
   };
 
   // A hand change crosses the floor target at half time. Horizontal travel continues through
@@ -57,12 +69,7 @@
     ball.x = x + (hand.x - x) * reach;
     ball.z = z + (hand.z - z) * reach;
     ball.y = 0.4 + Math.max(0, hand.y - 0.35 - 0.4) * reach * (2 - reach);
-    if (phase < gather) {
-      const from = move.pickup, t = phase / gather, w = t * t * (3 - 2 * t);
-      ball.x += (player.x + from.x - ball.x) * (1 - w);
-      ball.y += (Math.max(0.4, from.y) - ball.y) * (1 - w);
-      ball.z += (player.z + from.z - ball.z) * (1 - w);
-    }
+    if (phase < gather) PB.blendPickup(ball, player, move.pickup, phase / gather);
   };
 
   /* 30 teams, two conferences of three divisions, aligned the way the real league is by city. */
