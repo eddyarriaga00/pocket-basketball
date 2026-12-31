@@ -182,7 +182,7 @@
     <p class="lsmall">${[...'POCKET'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</p><h1 class="lbig">${[...'BASKETBALL'].map((c, i) => `<span style="--i:${i + 3}">${c}</span>`).join('')}</h1><i class="lshine"></i></div>`;
   function topBar() {
     const u = PB.account && PB.account.user(), nm = u && (u.name || u.email || '');
-    return `<div class="tbar"><span class="tver">v${esc(PB.VERSION)}</span>${netPill()}<button class="tacct" id="tacct">${u ? `<i data-st="${esc(PB.account.status ? PB.account.status() : '')}">${esc(PB.account.initials ? PB.account.initials(nm) : nm.slice(0, 2).toUpperCase())}</i>${esc(nm.split('@')[0].slice(0, 14))}` : `${MIC.career}Sign in`}</button></div>`;
+    return `<div class="tbar"><span class="tver">v${esc(PB.VERSION)}</span>${netPill()}<button class="tacct" id="tacct">${u ? `<i data-st="${esc(PB.account.status ? PB.account.status() : '')}">${esc(PB.account.initials ? PB.account.initials(nm) : nm.slice(0, 2).toUpperCase())}</i><span>${esc(nm.split('@')[0].slice(0, 14))}</span>` : `${MIC.career}Sign in`}</button></div>`;
   }
   function ticker() {
     const cur = openCur(), lines = (cur && cur.news ? cur.news.slice(0, 8) : []).filter(Boolean);
@@ -219,14 +219,14 @@
     show(`<div class="title splash v2" style="--tc:${t ? t.c1 : '#333'}">${topBar()}${LOGO}
       <div class="spacer"></div>
       <div class="pchip">${face ? `<img alt="" src="${face}">` : ''}<div><b>${esc(PB.full(C.me))}</b><span>${t ? esc(t.city + ' ' + t.name) : 'Pre-draft'} · ${esc(C.me.pos)} · Season ${C.year}</span></div><em>${C.me.ovr}<small>OVR</small></em></div>
-      ${resumeCard()}<button class="big tstart" id="start"><span>Tap to start</span></button>
+      ${resumeCard()}<button class="big tstart" id="start"><span>Enter the park</span><b aria-hidden="true">›</b></button>
       ${iconLinks([['sw', MIC.list, 'Players'], ['set', MIC.target, 'Settings'], ['about', MIC.day, 'News'], ['chat', MIC.chat, 'Chat']])}
       ${ticker()}</div>`);
     whatsNew(); wireTop(splash); wireResume(splash);
     $('#about').onclick = about; $('#chat').onclick = () => { PB.R.showcase(null); if (PB.online) PB.online.open(); };
     title3d(C.me, t);
     $('#start').onclick = () => { PB.R.showcase(null); scr().classList.remove('over3d'); park(); };
-    $('#sw').onclick = myPlayers; $('#set').onclick = settings;
+    $('#sw').onclick = myPlayers; $('#set').onclick = () => settings(splash);
   }
   function recordBook() {
     const hall = load('pbb.hall') || [], RB = load('pbb.records') || {};
@@ -298,7 +298,7 @@
     $('#how').onclick = how; $('#prof').onclick = profile; $('#about').onclick = about;
     if ($('#chat')) $('#chat').onclick = () => { if (PB.online) PB.online.open(); };
     if ($('#hall')) $('#hall').onclick = recordBook;
-    $('#set').onclick = settings;
+    $('#set').onclick = () => settings(classicTitle);
     if ($('#achv')) $('#achv').onclick = achievements;
   }
   /* what changed since you last played: once per update, over the title */
@@ -611,7 +611,8 @@
       e.innerHTML = items.length ? `<ul class="wn">${items.map(i => { const k = i.search(/[.:] /); return `<li>${k > 0 && k < 70 ? `<b>${i.slice(0, k + 1)}</b>${i.slice(k + 1)}` : i}</li>`; }).join('')}</ul>` : '<p class="mute">Nothing to show.</p>'; })
       .catch(() => { const e = $('#wn'); if (e) e.innerHTML = '<p class="mute">The list of changes could not be loaded. Check your connection.</p>'; });
   }
-  function settings() {
+  function settings(back) {
+    const returnTo = typeof back === 'function' ? back : title;
     /* a row: the name on the left; a switch for on/off, a short run of choices otherwise */
     const opt = (k, vals, lab, sub) => { const sw = vals.length === 2 && vals[0] === 'On';
       return `<div class="srow${sw ? '' : ' wide'}"><label>${lab}${sub ? `<small>${sub}</small>` : ''}</label>${sw
@@ -634,7 +635,7 @@
     };
     if (!GROUPS[settings.tab] && settings.tab !== 'More') settings.tab = 'Game';
     show(`<div class="page"><button class="back" id="bk">‹ Back</button><h2>Settings</h2>
-      <div class="stabs">${Object.keys(GROUPS).map(k => `<button data-tab="${k}" class="${k === settings.tab ? 'on' : ''}">${k}</button>`).join('')}<button data-tab="More" class="${settings.tab === 'More' ? 'on' : ''}">More</button></div>
+      <div class="stabs settings-tabs">${Object.keys(GROUPS).map(k => `<button data-tab="${k}" class="${k === settings.tab ? 'on' : ''}">${k}</button>`).join('')}<button data-tab="More" class="${settings.tab === 'More' ? 'on' : ''}">More</button></div>
       ${GROUPS[settings.tab] ? `<div class="card set">${GROUPS[settings.tab].join('')}</div>` : ''}
       ${settings.tab === 'More' ? `<button class="ghost" id="retips">Show the first-game tips again<small>the cards that explain each moment the first time it comes up</small></button>
       <button class="ghost" id="edteams">Edit teams<small>city, nickname, short name, colors and the court</small></button>
@@ -645,8 +646,8 @@
       <button class="ghost" id="setdef">Put settings back to default</button>
       <button class="ghost" id="svwipe">Erase everything<small>careers, records, achievements, settings. It cannot be undone</small></button>` : ''}
       <p class="fine">Settings are kept on this device. Version ${PB.VERSION}</p></div>`);
-    scr().querySelectorAll('.stabs button').forEach(b => b.onclick = () => { settings.tab = b.dataset.tab; settings(); });
-    $('#bk').onclick = () => C && !scr().dataset.fromTitle ? title() : title();
+    scr().querySelectorAll('.stabs button').forEach(b => b.onclick = () => { settings.tab = b.dataset.tab; settings(returnTo); });
+    $('#bk').onclick = returnTo;
     if ($('#edteams')) $('#edteams').onclick = () => editTeams();
     if ($('#setacct')) $('#setacct').onclick = () => PB.account && PB.account.open(settings);
     if ($('#svout')) {
@@ -668,7 +669,20 @@
       const k = b.parentElement.dataset.k, v = b.dataset.v;
       S[k] = isNaN(+v) ? v : +v;
       S.sound = S.soundOn !== 'Off'; S.music = S.musicOn !== 'Off'; S.commentary = S.commentaryOn !== 'Off'; S.replays = S.replaysOn !== 'Off'; S.vibrate = S.vibrateOn !== 'Off'; S.radar = S.radarOn !== 'Off';
-      saveSettings(); if (PB.audio) { PB.audio.music(true); if (PB.audio.mix) PB.audio.mix(); } if (k === 'gfx' && PB.R && PB.R.resize) PB.R.resize(); settings();
+      saveSettings();
+      if (PB.audio) {
+        if (k === 'musicOn') PB.audio.music(true);
+        PB.audio.mix();
+      }
+      if (k === 'gfx' && PB.R && PB.R.resize) PB.R.resize();
+      if (b.classList.contains('tog')) {
+        const enabled = v === 'On';
+        b.classList.toggle('on', enabled);
+        b.setAttribute('aria-checked', String(enabled));
+        b.dataset.v = enabled ? 'Off' : 'On';
+      } else {
+        for (const choice of b.parentElement.children) choice.classList.toggle('on', choice === b);
+      }
     });
   }
 
@@ -856,7 +870,7 @@
     if (PB.noGL) { tab = 'home'; hub(); return; }
     statsV2();
     const from = at || parkFrom; parkFrom = null;
-    const lr = C.team && C.phase !== 'retired' ? loginReward() : null; if (lr) { C.loginShow = lr; rankUp(); save(); setTimeout(() => PB.Game.toast(`Daily reward · day ${lr.day}: +${lr.sp} SP, +${lr.fans} followers`, 'make'), 2600); }
+    const lr = C.team && C.phase !== 'retired' ? loginReward() : null; if (lr) { C.loginShow = lr; rankUp(); save(); setTimeout(() => { if ($('#game.park:not([hidden])')) PB.Game.toast(`Day ${lr.day} reward · +${lr.sp} SP · +${lr.fans} followers`, 'reward'); }, 2600); }
     const P = C.park || { w: 0, l: 0 }, streak = P.streak > 1 ? ` · ${P.streak} wins in a row` : '';
     const o = C.me.ovr, npcs = parkNpcs = ['PG', 'SG', 'SF', 'PF', 'C'].map(pos => parkGuy(pos, o));
     const nx = nextLive(), gymLeft = ['contest', 'combine', 'world', 'dunk', 'free'].filter(k => (C.gym || {})[k] !== today()).length;

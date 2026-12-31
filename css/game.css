@@ -21,7 +21,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;width:100%;box-sizing:border-box;-webkit-user-select:text;user-select:text}
 
 /* ---------- the game ---------- */
-#game{position:absolute;inset:0;touch-action:none}
+#game{position:absolute;inset:0}
+#gl,#btns{touch-action:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{position:absolute;left:0;right:0;top:0;padding:8px 10px 0;pointer-events:none}
 .bug{position:relative;display:flex;align-items:stretch;justify-content:center;gap:0;font-family:var(--display);
@@ -508,7 +509,7 @@ details.help p b{color:var(--ink);font-weight:700}details.help p span{color:var(
 .srow.wide{flex-direction:column;align-items:stretch;gap:8px}
 .srow label{flex:1;font-weight:600;font-size:14px}.srow label small{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
 .seg.sm{gap:4px;flex-wrap:nowrap}.seg.sm button{min-width:0;height:36px;font-size:12.5px;padding:0 4px;border-radius:9px}
-.seg.sw{flex:none}.seg.sw .tog{flex:none;min-width:0;width:50px;height:30px;border-radius:999px;background:var(--panel3);border:1px solid var(--line);position:relative;transition:background .15s}
+.seg.sw{display:flex;align-items:center;flex:none;height:30px;border:0}.seg.sw .tog{flex:none;min-width:0;width:50px;height:30px;border-radius:999px;background:var(--panel3);border:1px solid var(--line);position:relative;transition:background .15s}
 .seg.sw .tog i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8a8a92;transition:transform .15s,background .15s}
 .seg.sw .tog.on{background:#fff;border-color:#fff}.seg.sw .tog.on i{transform:translateX(20px);background:#000}
 .seg.sw{width:52px}.seg.sw .tog{box-sizing:border-box}
@@ -1368,5 +1369,66 @@ button.arow:active{background:rgba(255,255,255,.05)}.arow.sure b{color:#ff8a96}
 @media (pointer:coarse) and (orientation:portrait) and (max-width:720px) {
   #app{width:100%}
 }
-.duo-cover #hud{right:max(72px,env(safe-area-inset-right,0px))}
-.duo-cover #screen{top:max(0px,calc(72px - env(safe-area-inset-top,0px)))}
+
+/* The cover's status strip extends well below the camera. Let the court run
+   behind it and keep scrollable content clear even as the page moves. */
+.duo-cover{--strip:max(env(safe-area-inset-right,0px),clamp(74px,17vw,88px))}
+.duo-cover #hud,.duo-cover #screen:not(:has(.title)),.duo-cover #pause{right:var(--strip)}
+.duo-cover #pause{box-shadow:var(--strip) 0 rgba(4,4,6,.82)}
+#screen,#pause,#pause .card.pm{overscroll-behavior-y:contain;scroll-padding-block:16px calc(24px + var(--sb))}
+#screen{overflow-x:hidden}
+#pause,#pause .card.pm{touch-action:pan-y}
+#game:has(#pause:not([hidden])) :is(#netchip,#ftmsg,#tut,#toast,#parkcard){display:none}
+.title.v2{padding-bottom:calc(14px + var(--sb));gap:10px}
+.title.v2>*{flex-shrink:0}
+.title.v2 .tbar{margin:0;gap:6px}
+.tacct{min-width:0}
+.tacct i{flex:none}
+.tacct span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.title.v2 .logo2{margin:6px auto 0;max-width:100%}
+.title.v2 .tgrid,.title.v2 .tstart{margin:0}
+.title.v2 .ticker{margin-top:0}
+.title.splash.v2 .spacer{min-height:clamp(90px,18dvh,230px)}
+.title.splash.v2 .tstart{display:flex;align-items:center;justify-content:space-between;padding:0 20px;animation:none;border-radius:16px}
+.tstart b{font-size:23px}
+.title.splash.v2 .tstart::after{display:none}
+.title.splash.v2 .pchip{background:rgba(10,11,15,.94)}
+.duo-cover .title.v2 :is(.tbar,.logo2,.ltag){margin-right:var(--strip)}
+.duo-cover .title.v2 .logo2{margin-left:0}
+.duo-cover .logo2 h1.lbig{font-size:7.2vw}
+.duo-cover .title.v2 .tver{display:none}
+.duo-cover .title.v2 .tacct{margin-left:auto}
+.duo-cover #screen:has(.title):not(:has(.splash)){right:var(--strip)}
+.duo-cover #screen .title.v2:not(.splash) :is(.tbar,.logo2,.ltag){margin-right:0}
+.duo-cover .title.splash.v2 .spacer{min-height:clamp(112px,22dvh,165px)}
+.duo-cover .title.splash.v2 .tgrid button{padding-block:8px}
+.duo-cover .title.splash.v2 .ticker{display:none}
+.duo-cover .title.splash.v2 .logo2 .lball{display:none}
+.duo-cover .title.splash.v2 .logo2{padding-bottom:8px}
+.duo-cover .title.splash.v2.t3d{background:linear-gradient(#08090cef,transparent 38%,#08090c44 54%,#08090c 85%)}
+
+/* Warm-up stats and the action share a row below the scoreboard. */
+#game:has(#warmgo) #ftmsg{top:102px;left:10px;right:calc(121px + var(--strip,0px));transform:none;border-radius:12px;padding:8px 10px;line-height:1.3;text-align:center}
+#game #warmgo{top:102px;right:calc(10px + var(--strip,0px));left:auto;transform:none;padding:10px 13px;min-height:44px}
+#game:has(#warmgo) #radar{display:none}
+#game.park #netchip{top:9px;left:calc((100% - var(--strip,0px))/2);transform:translateX(-50%);height:34px;max-width:calc(100% - 214px - var(--strip,0px));overflow:hidden;white-space:nowrap}
+#game.park #netchip small{display:none}
+#game.park #radar{top:31dvh;left:10px;right:auto;width:42px;height:78px;background:#08090ce6}
+#game.park #ftmsg{top:auto;bottom:calc(20px + var(--sb));left:14px;transform:none;font-size:12px}
+#game.park:has(#ftmsg:not([hidden])) .hint{display:none}
+#game.park.lefty #ftmsg{left:auto;right:14px}
+#game.park #toast.reward{top:29%;left:62px;right:calc(12px + var(--strip,0px));font:700 14px/1.4 var(--body);padding:10px;background:#08090cee;border-radius:12px;text-shadow:none}
+.duo-cover #tut,.duo-cover #notif{right:var(--strip)}
+#game.park:has(#toast.reward.on) #notif{visibility:hidden}
+#game.park:has(#tut:not([hidden])) #radar{display:none}
+#game.park #netchip{font-size:clamp(9px,2.4vw,11px)}
+#screen .settings-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#screen .settings-tabs button{padding-inline:3px;min-height:40px}
+#screen .card.set .seg.sm{flex-wrap:wrap}
+#screen .card.set .seg.sm button{min-width:64px}
+@media(max-width:400px){
+  #game.park #netchip{padding:0 6px;letter-spacing:0}
+  .duo-cover #game.park #netchip i{display:none}
+  .duo-cover #game.park #pz{padding-inline:8px;font-size:11px}
+  .duo-cover #game.park #netchip{max-width:calc(100% - 180px - var(--strip))}
+}

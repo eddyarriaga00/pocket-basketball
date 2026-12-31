@@ -62,7 +62,7 @@
     const meter = c.createAnalyser(); meter.fftSize = 2048; out.connect(meter);
     const verb = c.createConvolver(); verb.buffer = impulse(c, 1.9);
     chain(verb, gain(c, 0.45), master);
-    const mk = (lv, send) => { const g = gain(c, lv), v = gain(c, 1); g.connect(v); v.connect(master); chain(g, gain(c, send), verb); g.vol = v; return g; };   // (vol: Settings › Sound, apart from the ducking and fades done on the bus itself)
+    const mk = (lv, send) => { const g = gain(c, lv), v = gain(c, 1); g.connect(v); v.connect(master); chain(v, gain(c, send), verb); g.vol = v; return g; };   // (vol: Settings › Sound, apart from the ducking and fades done on the bus itself)
     const booth = gain(c, 1.4), pres = filt(c, 'peaking', 3000, 0.9); pres.gain.value = 2.5;
     chain(booth, filt(c, 'highpass', 85, 0.7), pres, comp(c, -20, 8, 2.5, 0.004, 0.18), master);
     /* the arena's speakers: band-limited, with the far wall coming back */
@@ -285,6 +285,8 @@
   function musicTick() {
     if (!musicOn || !ctx) return;
     const spb = 60 / 92 / 4;   // sixteenth
+    // A throttled timer should skip missed beats instead of playing them all at once.
+    if (musicT < ctx.currentTime - spb) musicT = ctx.currentTime + 0.05;
     while (musicT < ctx.currentTime + 0.25) {
       const t = musicT, i = musicStep % 64, bar = BAR[Math.floor(i / 16) % 4], st = i % 16, out = bus.music;
       if (st === 0 || st === 7 || st === 10) { const o = osc(ctx, 'sine', 120, t, 0.25); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); chain(o, env(ctx, t, 0.002, 0.9, 0.22), out); }
@@ -301,7 +303,19 @@
   const VOL = { Low: 0.45, Normal: 1, High: 1.5 };
   const A = PB.audio = {
     /* Settings › Sound: how loud the crowd, the music, the effects and the booth are */
-    mix() { if (!bus) return; const s = S(), v = k => VOL[s[k]] || 1; bus.crowd.vol.gain.value = v('volCrowd'); bus.music.vol.gain.value = v('volMusic'); bus.sfx.vol.gain.value = v('volSfx'); bus.booth.gain.value = 1.4 * v('volBooth'); if (bus.pa && bus.pa.gain) bus.pa.gain.value = v('volBooth'); },
+    mix() {
+      if (!bus) return;
+      const settings = S(), volume = key => VOL[settings[key]] || 1;
+      const effects = settings.sound === false ? 0 : volume('volSfx');
+      const fade = (node, level) => node.gain.setTargetAtTime(level, ctx.currentTime, 0.025);
+      fade(bus.sfx.vol, effects);
+      fade(bus.ui.vol, effects);
+      fade(bus.crowd.vol, settings.sound === false ? 0 : volume('volCrowd'));
+      fade(bus.pa, settings.sound === false ? 0 : volume('volBooth'));
+      fade(bus.music.vol, settings.music === false ? 0 : volume('volMusic'));
+      fade(bus.booth, settings.commentary === false ? 0 : 1.4 * volume('volBooth'));
+      applyCrowd();
+    },
     ready: () => !!ctx,
     unlock() {
       if (!AC) return;
@@ -374,7 +388,12 @@
       if (o && o.court) { const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = o.rate || 1; chain(s, gain(ctx, o.vol || 0.5), pan(ctx, o.x !== undefined ? Math.max(-0.8, Math.min(0.8, -o.x / 28)) : 0), bus.sfx); s.start(); return s; }
       const s = ctx.createBufferSource(); s.buffer = buf; chain(s, gain(ctx, (o && o.vol) || 1), o && o.pa ? bus.pa : bus.booth); s.start();
       if (o && o.pa) return s;   // the arena speakers: no ducking, the crowd is part of it
-      if (crowdNodes) { const g = bus.crowd.gain, t = ctx.currentTime; g.setTargetAtTime(0.65, t, 0.08); g.setTargetAtTime(1, t + buf.duration, 0.4); }
+      if (crowdNodes) {
+        const g = bus.crowd.gain, t = ctx.currentTime;
+        g.cancelScheduledValues(t);
+        g.setTargetAtTime(0.55, t, 0.06);
+        g.setTargetAtTime(1, t + buf.duration, 0.35);
+      }
       return s;
     },
     ctx: () => ctx,
@@ -387,6 +406,21 @@
   };
 
   /* the first touch anywhere starts sound; every button clicks */
+  // iOS can interrupt the context when switching apps or locking the phone.
+  const restoreAudio = () => {
+    if (!ctx || ctx.state === 'closed') return;
+    if (document.hidden) {
+      clearTimeout(musicTimer);
+      musicTimer = 0;
+      ctx.suspend().catch(() => {});
+      if (A._silent) A._silent.pause();
+    } else {
+      A.unlock();
+      if (A._silent) A._silent.play().catch(() => {});
+    }
+  };
+  document.addEventListener('visibilitychange', restoreAudio);
+  window.addEventListener('pageshow', restoreAudio);
   const first = () => A.unlock();
   window.addEventListener('pointerdown', first, true);
   window.addEventListener('keydown', first, true);
