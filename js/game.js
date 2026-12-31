@@ -3351,6 +3351,7 @@
         const ph = p.dph !== undefined ? p.dph : G.t * 7.4, sn = Math.abs(Math.sin(ph));
         b.y = 0.4 + sn * (top - 0.4);
         if (p.dribRate && !p.inb && G.phase !== 'ft') {
+          const continuing = b.pushCycle != null && b.dribOffsetX !== undefined;
           PB.movingBounce(b, { runD: p.runD, dribVX: p.leadVX !== undefined ? p.leadVX : p.dribVX, dribVZ: p.leadVZ !== undefined ? p.leadVZ : p.dribVZ }, hp, ph, p.dribRate);
           /* never through his legs or his body on the way back to the hand: it goes round, on the side of the hand it is in */
           /* and never out of his reach: past a long stride and a half, the rest of the way is squeezed in */
@@ -3367,6 +3368,17 @@
             let ox = dx + fz * sd * w * 0.6, oz = dz - fx * sd * w * 0.6; const ol = hyp(ox, oz) || 1; ox /= ol; oz /= ol;
             const k = (R0 - d) * (1 - clamp((b.y - 4.1) / 0.6, 0, 1));
             b.x += ox * k; b.z += oz * k; }
+          // On a hard reversal, ease the ball around the player's feet in his moving frame.
+          let rx = b.x - p.x, rz = b.z - p.z;
+          if (continuing) {
+            const dx = rx - b.dribOffsetX, dz = rz - b.dribOffsetZ;
+            const travel = hyp(dx, dz), maxTravel = 64 * dt;
+            if (travel > maxTravel) {
+              rx = b.dribOffsetX + dx * maxTravel / travel; rz = b.dribOffsetZ + dz * maxTravel / travel;
+              b.x = p.x + rx; b.z = p.z + rz;
+            }
+          }
+          b.dribOffsetX = rx; b.dribOffsetZ = rz;
         }
         /* the bounce: one each time the ball meets the floor, quieter the farther it is from you */
         const k = Math.floor(ph / Math.PI);
