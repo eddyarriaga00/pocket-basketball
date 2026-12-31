@@ -55,6 +55,19 @@
     if (move.pickup && phase < 0.28) PB.blendPickup(ball, player, move.pickup, phase / 0.28);
   };
 
+  // Keep the push and return at their original tempo. Only a low pickup needs extra time.
+  PB.timeHandChange = (move, palmY) => {
+    const baseGather = 0.18 * move.T;
+    move.gatherTime = Math.max(baseGather, Math.min(0.17, (palmY - 0.35 - move.pickup.y) / 21));
+    move.T += move.gatherTime - baseGather;
+  };
+  PB.movePhase = (move, now) => {
+    const elapsed = now - move.t0;
+    if (!move.gatherTime) return elapsed / move.T;
+    if (elapsed < move.gatherTime) return 0.18 * elapsed / move.gatherTime;
+    return 0.18 + 0.82 * (elapsed - move.gatherTime) / (move.T - move.gatherTime);
+  };
+
   // A hand change crosses the floor target at half time. Horizontal travel continues through
   // contact while the vertical arc reverses. Hand samples are at the palm, ball positions at the center.
   PB.crossBounce = (ball, player, move, phase, hands) => {

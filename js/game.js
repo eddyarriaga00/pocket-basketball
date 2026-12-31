@@ -2768,7 +2768,7 @@
            jumper after it gets the step-back's space */
         const side = dir || (rand() < 0.5 ? 1 : -1), from = u.dribHand || 1;
         dx = -hx / hl * 0.75 + Bs.rx * side * 0.8; dz = -hz / hl * 0.75 + Bs.rz * side * 0.8; sp = maxSpeed(u) * 1.5; u.move = 0.36; u.moveCd = 0.7; u.stepT = G.t; shake = 0.3; lbl = 'Escape dribble';
-        { const fx = Math.sin(u.face), fz = Math.cos(u.face); u.dribHand = (dx * -fz + dz * fx) >= 0 ? 1 : -1; }
+        u.dribHand = -from;   // the escape direction steers the feet; the ball wraps into the opposite hand
         startMv(u, 'btb', from, u.dribHand);
       } else if (kind === 'spin') {
         /* a spin: around the defender and on toward the rim */
@@ -2836,6 +2836,10 @@
     if (ball.holder === p) {
       p.holdPoseT = 0;
       p.mv.pickup = { x: ball.x - p.x, y: ball.y, z: ball.z - p.z };
+      if (a !== b) {
+        const hands = R.hands && R.hands(p);
+        if (hands) PB.timeHandChange(p.mv, (a < 0 ? hands.l : hands.r).y);
+      }
     }
   }
   function feedMove(lbl) { const r = $('#rel'); r.textContent = lbl; r.className = 'on y'; relT = 0.6; }
@@ -3330,7 +3334,7 @@
       }
       else if (H && ((G.phase === 'ft' && p.pose !== 'dribble') || p.inb || (p.fakeT !== undefined && G.t - p.fakeT < 0.36) || p.y > 0.25 /* in the air with it (a rebound): it stays in his hands until he lands */)) { b.pushCycle = null; b.x = (H.r.x + H.l.x) / 2; b.z = (H.r.z + H.l.z) / 2; b.y = (H.r.y + H.l.y) / 2 + 0.2; }
       else {
-        const mv = p.mv, ms = mv && H ? (G.t - mv.t0) / mv.T : 2;
+        const mv = p.mv, ms = mv && H ? PB.movePhase(mv, G.t) : 2;
         if (ms < 1) {
           // The ordinary bounce resumes from the receiving palm after the move.
           p.dph = Math.PI / 2; b.bk = 0; b.pushCycle = null;

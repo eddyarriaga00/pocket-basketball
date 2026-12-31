@@ -39,3 +39,25 @@ bounce(1);
 assert.equal(ball.x, hand.x);
 assert(ball.floorX < hand.x);
 console.log('The push stays on its line through a cut and the next bounce follows the new direction.');
+
+// A floor-level pickup gets time to rise on either side. The push after it keeps its original tempo.
+for (const [k, duration] of [['cross', 0.32], ['legs', 0.38], ['btb', 0.4]]) {
+  for (const a of [1, -1]) {
+    const palm = a === 1 ? hands.r : hands.l;
+    for (const y of [0.5, palm.y - 0.35]) {
+      const move = { k, T: duration, t0: 2, a, b: -a, pickup: { x: palm.x, y, z: palm.z } };
+      window.PB.timeHandChange(move, palm.y);
+      assert(Math.abs(move.T - move.gatherTime - duration * 0.82) < 1e-8);
+      if (y === palm.y - 0.35) assert.equal(move.T, duration);
+      let previous = y;
+      for (let t = 0; t < move.gatherTime; t += 1 / 60) {
+        const b = {};
+        window.PB.crossBounce(b, player, move, window.PB.movePhase(move, 2 + t), hands);
+        assert(b.y >= previous - 1e-8 && b.y - previous < 0.56);
+        previous = b.y;
+      }
+      assert(Math.abs(window.PB.movePhase(move, 2 + move.T) - 1) < 1e-8);
+    }
+  }
+}
+console.log('Low pickups rise smoothly and waist-high transfers keep their timing.');

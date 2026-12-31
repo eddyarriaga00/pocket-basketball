@@ -1552,15 +1552,18 @@
   function updateSkinned(p, m, G, dt) {
     if (dt <= 0 && m.posed) return; m.posed = 1;   // paused: the pose holds (the turns added on top of the clip would pile up frame after frame)
     m.root.position.set(p.x, 0, p.z); m.py = p.y;
-    const mv = p.mv && G.ball.holder === p && !p.shoot ? p.mv : null, ms = mv ? (G.t - mv.t0) / mv.T : 2;
+    const mv = p.mv && G.ball.holder === p && !p.shoot ? p.mv : null, ms = mv ? PB.movePhase(mv, G.t) : 2;
     const drib = G.ball.holder === p && !p.shoot && !p.inb && G.phase !== 'ft', prot = drib ? p.prot || 0 : 0;
+    const crossing = ms < 1 && (mv.k === 'cross' || mv.k === 'legs' || mv.k === 'btb');
+    const guardSide = crossing ? mv.a + (mv.b - mv.a) * smooth(0.30, 0.80, ms) : (p.dribHand || 1);
+    // The legs load for the push and extend as the other hand receives.
+    const kneeLoad = crossing ? smooth(0, 0.36, ms) * (1 - smooth(0.48, 1, ms)) : 0;
     /* shielding the ball: the shoulder turns toward the man, the ball hand away from him */
-    m.shield = (m.shield || 0) + ((drib ? -(p.dribHand || 1) * 0.42 * prot : 0) - (m.shield || 0)) * Math.min(1, dt * 7);
+    m.shield = (m.shield || 0) + ((drib ? -guardSide * 0.42 * prot : 0) - (m.shield || 0)) * Math.min(1, dt * 7);
     m.root.rotation.y = p.face + m.shield + (p.spinA || 0) + (ms < 1 && mv.k === 'spin' ? mv.side * Math.PI * 2 * smooth(0, 1, ms) : 0);
    // the turn of a reverse or a 360 in the air, or a spin move
     m.body.position.y = p.y;
     // Load the outside leg on the ball side, then drive the hips across as the other hand receives.
-    const crossing = ms < 1 && (mv.k === 'cross' || mv.k === 'legs' || mv.k === 'btb');
     const shift = crossing ? mv.a * (0.28 * Math.sin(Math.PI * smooth(0, 0.44, ms))
       - 0.52 * Math.sin(Math.PI * smooth(0.28, 1, ms))) : 0;
     m.sway = (m.sway || 0) + (shift - (m.sway || 0)) * Math.min(1, dt * 18);
@@ -1618,7 +1621,7 @@
     if (p.pose === 'sad') crouch = 0.55;
     if (drib) crouch = Math.max(crouch, (0.12 + 0.3 * prot) * (1 - 0.9 * smooth(5, 10, sp)));   // (at a run the crouched clip is let go: its feet keep their own time and would drag the stride off the floor)   // an athletic base with the ball, lower with a man on you
     if (G.ball.holder === p && !p.shoot && p.d && p.d.look && p.d.look.drib === 'low') crouch = Math.max(crouch, 0.3);   // a low dribbler gets down
-    if (ms < 1 && (mv.k === 'legs' || mv.k === 'cross' || mv.k === 'btb')) crouch = Math.max(crouch, mv.k === 'legs' ? 0.55 : 0.35);   // low on a move   // the gather: down into the legs before the jump
+    if (crossing) crouch = Math.max(crouch, kneeLoad * (mv.k === 'legs' ? 0.65 : 0.45));
     const dance = p.pose === 'celebrate' && !air && sp < 3 ? 1 : 0;   // (and the losers at the horn bend over: 'sad')
     const shooting = p.shoot || p.pose === 'shoot';
     const jump = air ? (shooting ? 0.3 : 1) : 0;   // a jumper goes up with straight legs, not the tuck of a leap
@@ -1884,8 +1887,9 @@
       const arm = side < 0 ? m.L : m.R;
       if (arm.fing) {
         const flex = crossing ? Math.cos(ms * Math.PI) : Math.cos(kk * 2 * Math.PI);
+        const wrap = crossing && mv.k === 'btb' ? Math.sin(ms * Math.PI) : 0;
         aim(arm.hand, arm.fing, dirOf(armFace, crossing ? -0.32 : 0.12,
-          -0.4 - 0.42 * flex, 0.85, side * s), w);
+          -0.4 - 0.42 * flex, 0.85 - 1.5 * wrap, side * s), w);
       }
     }
     /* the shooter's wrists: cocked back under the ball at the set point, snapped through at the release and left
@@ -2774,11 +2778,12 @@
     ballMesh.position.set(b.x, b.y, b.z);
     // The simulation sampled the previous skeleton. Draw a carried ball against this frame's palm.
     const carrier = b.state === 'held' && b.holder, move = carrier && carrier.mv;
-    if (move && !carrier.shoot && !carrier.inb && carrier.y <= 0.25 && (move.k === 'spin' || move.k === 'hesi')) {
-      const phase = (G.t - move.t0) / move.T;
+    if (move && !carrier.shoot && !carrier.inb && carrier.y <= 0.25 && G.phase !== 'ft' && !(carrier.fakeT !== undefined && G.t - carrier.fakeT < 0.36)) {
+      const phase = PB.movePhase(move, G.t);
       if (phase >= 0 && phase < 1) {
         const hands = R.hands(carrier);
-        if (hands) PB.carryDribble(ballMesh.position, carrier, move, phase, move.a < 0 ? hands.l : hands.r);
+        if (hands && (move.k === 'cross' || move.k === 'btb' || move.k === 'legs')) PB.crossBounce(ballMesh.position, carrier, move, phase, hands);
+        else if (hands) PB.carryDribble(ballMesh.position, carrier, move, phase, move.a < 0 ? hands.l : hands.r);
       }
     }
     /* the ball turns the way it travels: backspin on a shot and a pass, forward off the dribble or rolling loose, and
